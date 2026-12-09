@@ -1,0 +1,1078 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mike's Historical Archive</title>
+
+<style>
+:root {
+    --navy:#101f32;
+    --deep:#091523;
+    --panel:#1c3046;
+    --blue:#29445b;
+    --gold:#d8b56d;
+    --ivory:#f1ebdd;
+    --muted:#b8c3ce;
+}
+
+* { box-sizing:border-box; scroll-behavior:smooth; }
+
+body {
+    margin:0;
+    background:var(--navy);
+    color:var(--ivory);
+    font-family:Georgia,serif;
+}
+
+/* HEADER */
+
+header {
+    text-align:center;
+    padding:65px 20px;
+    background:
+      linear-gradient(#091523c9,#101f32e8),
+      url("https://commons.wikimedia.org/wiki/Special:FilePath/RMS_Olympic,_1911.JPG")
+      center/cover;
+    border-bottom:3px solid var(--gold);
+}
+
+header h1 {
+    color:var(--gold);
+    font-size:clamp(30px,5vw,48px);
+    margin:0 0 12px;
+    text-shadow:2px 3px 5px black;
+}
+
+header p { color:white; }
+
+/* NAVIGATION */
+
+nav {
+    display:flex;
+    justify-content:center;
+    flex-wrap:wrap;
+    gap:8px;
+    background:var(--deep);
+    padding:14px;
+    border-bottom:1px solid var(--gold);
+    position:sticky;
+    top:0;
+    z-index:20;
+}
+
+nav button {
+    background:transparent;
+    color:var(--gold);
+    border:1px solid #52677d;
+    padding:12px 18px;
+    border-radius:6px;
+    cursor:pointer;
+    font-family:Georgia,serif;
+    font-size:14px;
+}
+
+nav button:hover,
+nav button.active {
+    background:var(--gold);
+    color:var(--deep);
+}
+
+/* PAGE LAYOUT */
+
+main {
+    max-width:1200px;
+    margin:auto;
+    padding:35px 20px 65px;
+}
+
+.page { display:none; }
+.page.active { display:block; }
+
+.heading {
+    color:var(--gold);
+    font-size:30px;
+    border-bottom:1px solid #52677d;
+    padding-bottom:14px;
+}
+
+.intro {
+    color:var(--muted);
+    line-height:1.8;
+    margin-bottom:30px;
+}
+
+/* HOMEPAGE */
+
+.welcome {
+    text-align:center;
+    padding:25px 10px 35px;
+}
+
+.welcome h2 {
+    color:var(--gold);
+    font-size:32px;
+}
+
+.welcome p {
+    max-width:750px;
+    margin:15px auto;
+    color:var(--muted);
+    line-height:1.9;
+}
+
+.category-grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+    gap:24px;
+    margin-top:25px;
+}
+
+.category-card {
+    background:var(--panel);
+    border:1px solid #52677d;
+    border-radius:12px;
+    overflow:hidden;
+    cursor:pointer;
+    transition:transform .2s,border .2s;
+}
+
+.category-card:hover {
+    transform:translateY(-5px);
+    border-color:var(--gold);
+}
+
+.category-card img {
+    width:100%;
+    height:210px;
+    object-fit:cover;
+    display:block;
+}
+
+.category-card-content {
+    padding:20px;
+}
+
+.category-card h3 {
+    color:var(--gold);
+    font-size:23px;
+    margin:0 0 12px;
+}
+
+.category-card p {
+    color:var(--muted);
+    line-height:1.7;
+    min-height:65px;
+}
+
+.explore {
+    display:inline-block;
+    background:var(--gold);
+    color:var(--deep);
+    padding:11px 20px;
+    border-radius:5px;
+    font-weight:bold;
+    margin-top:8px;
+}
+
+/* VEHICLE GALLERY */
+
+.gallery {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:20px;
+    margin-top:25px;
+}
+
+.vehicle-card {
+    background:var(--panel);
+    border:1px solid #52677d;
+    border-radius:10px;
+    overflow:hidden;
+    cursor:pointer;
+    transition:.2s;
+}
+
+.vehicle-card:hover {
+    transform:translateY(-4px);
+    border-color:var(--gold);
+}
+
+.vehicle-card img,
+.vehicle-card .vehicle-illustration {
+    width:100%;
+    height:175px;
+    object-fit:cover;
+    display:block;
+    background:var(--blue);
+}
+
+.vehicle-card h3 {
+    color:var(--gold);
+    padding:0 16px;
+    margin:15px 0 5px;
+    font-size:19px;
+}
+
+.vehicle-card p {
+    color:var(--muted);
+    padding:0 16px 12px;
+    font-size:14px;
+    line-height:1.6;
+}
+
+.select-label {
+    color:var(--gold);
+    padding:0 16px 16px;
+    font-size:13px;
+}
+
+/* DETAIL PAGE */
+
+.details {
+    background:var(--panel);
+    border:1px solid #52677d;
+    border-radius:12px;
+    overflow:hidden;
+    margin-top:25px;
+}
+
+.details > img,
+.details > .vehicle-illustration {
+    width:100%;
+    max-height:480px;
+    object-fit:cover;
+    display:block;
+    background:var(--blue);
+}
+
+.details-content { padding:28px; }
+
+.details h2 {
+    color:var(--gold);
+    font-size:30px;
+}
+
+.subtitle {
+    color:var(--muted);
+    font-style:italic;
+    margin-bottom:25px;
+}
+
+.description {
+    color:#e3e5e8;
+    line-height:1.9;
+    white-space:pre-line;
+}
+
+.facts {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(135px,1fr));
+    gap:12px;
+    margin-top:25px;
+}
+
+.fact {
+    background:var(--blue);
+    padding:16px;
+    border-radius:7px;
+    border-bottom:2px solid var(--gold);
+}
+
+.fact strong {
+    display:block;
+    color:var(--gold);
+    font-size:18px;
+    margin-bottom:5px;
+}
+
+.fact span {
+    font-size:13px;
+    color:white;
+}
+
+.back-button {
+    background:var(--gold);
+    color:var(--deep);
+    border:none;
+    border-radius:5px;
+    padding:12px 20px;
+    margin-top:20px;
+    font-weight:bold;
+    cursor:pointer;
+    font-family:Georgia,serif;
+}
+
+.back-button:hover { background:#f0d69c; }
+
+/* IMAGE ERROR FALLBACK */
+
+.image-fallback {
+    min-height:175px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    padding:20px;
+    background:linear-gradient(135deg,var(--blue),var(--deep));
+    color:var(--gold);
+}
+
+/* FOOTER */
+
+footer {
+    background:var(--deep);
+    border-top:2px solid var(--gold);
+    text-align:center;
+    padding:30px 15px;
+    color:var(--muted);
+}
+
+
+.footer-sources {
+    max-width:760px;
+    margin:28px auto 0;
+    padding:22px 20px 8px;
+    border-top:1px solid #52677d;
+    text-align:left;
+}
+
+.footer-sources h3 {
+    color:var(--gold);
+    text-align:center;
+    margin:0 0 10px;
+}
+
+.footer-sources > p {
+    text-align:center;
+}
+
+.footer-sources ul {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    gap:10px 24px;
+    list-style:none;
+    padding:8px 0;
+    margin:0;
+}
+
+.footer-sources a {
+    color:var(--gold);
+    text-decoration:none;
+}
+
+.footer-sources a:hover {
+    text-decoration:underline;
+}
+
+.footer-sources .sources-note {
+    font-size:12px;
+    opacity:.8;
+    margin-top:12px;
+}
+
+@media(max-width:600px) {
+    header { padding:45px 15px; }
+    nav button { padding:10px 11px; font-size:12px; }
+    main { padding:25px 14px 45px; }
+    .details-content { padding:19px; }
+    .details h2 { font-size:25px; }
+    .details > img,
+.details > .vehicle-illustration { max-height:280px; }
+}
+
+.note-ref { font-size:.75em; vertical-align:super; }
+.note-ref a, .endnotes a { color:var(--gold); }
+.endnotes { max-width:900px; margin:26px auto 0; padding:22px; border-top:1px solid #52677d; text-align:left; }
+.endnotes h3 { color:var(--gold); text-align:center; }
+.endnotes ol { padding-left:28px; line-height:1.7; }
+.endnotes li { margin:0 0 12px; overflow-wrap:anywhere; }
+.endnotes .bibliography { margin-top:26px; }
+.endnotes .bibliography li { padding-left:26px; text-indent:-26px; }
+
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>Mike's Historical Archive</h1>
+    <p>History • Maritime • Military</p>
+</header>
+
+<!-- MAIN NAVIGATION -->
+
+<nav>
+    <button class="active" data-page="home">Home</button>
+    <button data-page="maritime">Maritime History</button>
+    <button data-page="naval">Naval History</button>
+    <button data-page="tanks">Military Tanks</button>
+    <button data-page="game">Play Game</button>
+</nav>
+
+<main>
+
+<!-- =================================
+     HOMEPAGE
+================================== -->
+
+<section class="page active" id="home">
+
+    <div class="welcome">
+        <h2>Welcome to My Archive</h2>
+
+        <p>
+        Welcome to my personal collection of historical
+        knowledge, research, and discoveries.
+
+        Explore the history of famous ocean liners,
+        legendary warships, and military vehicles.
+        Each subject has its own historical record,
+        photographs, and information.
+        </p>
+
+        <p>
+        Select a collection below to begin exploring.
+        </p>
+    </div>
+
+    <div class="category-grid">
+
+        <div class="category-card" onclick="openPage('maritime')">
+            <img
+            src="https://commons.wikimedia.org/wiki/Special:FilePath/RMS_Olympic,_1911.JPG"
+            alt="RMS Olympic"
+            onerror="imageError(this)">
+
+            <div class="category-card-content">
+                <h3>Maritime History</h3>
+                <p>
+                Explore famous ocean liners, passenger
+                ships, merchant vessels, and the history
+                of commercial shipping.
+                </p>
+                <span class="explore">Explore Maritime History →</span>
+            </div>
+        </div>
+
+        <div class="category-card" onclick="openPage('naval')">
+            <img
+            src="https://commons.wikimedia.org/wiki/Special:FilePath/USS_Iowa.jpg"
+            alt="USS Iowa"
+            onerror="imageError(this)">
+
+            <div class="category-card-content">
+                <h3>Naval History</h3>
+                <p>
+                Discover battleships, aircraft carriers,
+                cruisers, destroyers, and historically
+                important naval vessels.
+                </p>
+                <span class="explore">Explore Naval History →</span>
+            </div>
+        </div>
+
+        <div class="category-card" onclick="openPage('tanks')">
+            <img
+            src="https://commons.wikimedia.org/wiki/Special:FilePath/T-34-85_Tank_%28USSR%29.jpg"
+            alt="T-34-85 tank"
+            onerror="imageError(this)">
+
+            <div class="category-card-content">
+                <h3>Military Tanks</h3>
+                <p>
+                Explore armored vehicle history,
+                engineering, development, and
+                historic military vehicles.
+                </p>
+                <span class="explore">Explore Military Tanks →</span>
+            </div>
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- =================================
+     MARITIME HISTORY
+================================== -->
+
+<section class="page" id="maritime">
+
+    <h2 class="heading">Maritime History</h2>
+
+    <p class="intro">
+    Civilian shipping, ocean liners, passenger vessels,
+    and merchant ships. Select a vessel to open its
+    historical record.
+    </p>
+
+    <div class="gallery" id="maritime-gallery"></div>
+
+    <div id="maritime-detail"></div>
+
+</section>
+
+
+<!-- =================================
+     NAVAL HISTORY
+================================== -->
+
+<section class="page" id="naval">
+
+    <h2 class="heading">Naval History</h2>
+
+    <p class="intro">
+    Explore the development and history of military
+    vessels, from early battleships to modern
+    naval aviation ships.
+    </p>
+
+    <div class="gallery" id="naval-gallery"></div>
+
+    <div id="naval-detail"></div>
+
+</section>
+
+
+<!-- =================================
+     MILITARY TANKS
+================================== -->
+
+<section class="page" id="tanks">
+
+    <h2 class="heading">Military Tanks</h2>
+
+    <p class="intro">
+    Explore the development of armored vehicles
+    throughout the twentieth century and into
+    the modern era.
+    </p>
+
+    <div class="gallery" id="tanks-gallery"></div>
+
+    <div id="tanks-detail"></div>
+
+</section>
+
+
+<!-- =================================
+     PLAYABLE SHIP GAME
+================================== -->
+
+<section class="page" id="game">
+    <h2 class="heading">Iron &amp; Ocean — Playable Game</h2>
+    <p class="intro">Launch the game below. Use its in-game menu and controls to play.</p>
+    <button
+        type="button"
+        onclick="document.getElementById('ship-game-frame').requestFullscreen()"
+        style="display:block;margin:0 0 12px auto;padding:10px 18px;border:1px solid #b99a5b;border-radius:7px;background:#172536;color:#f4dfad;font-weight:600;cursor:pointer;">
+        ⛶ Full Screen
+    </button>
+    <iframe
+        id="ship-game-frame"
+        title="Iron and Ocean historical ship game"
+        src="ship-game.html"
+        style="display:block;width:100%;height: min(82vh, 900px);min-height:620px;border:1px solid #52677d;border-radius:10px;background:#0b111a;"
+        allow="fullscreen; autoplay"
+        allowfullscreen>
+    </iframe>
+    <style>
+        #ship-game-frame:fullscreen {
+            width: 100vw !important;
+            height: 100vh !important;
+            max-height: none !important;
+            min-height: 0 !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+        }
+    </style>
+</section>
+
+</main>
+
+<footer>
+    <h3 style="color:#d8b56d;">Mike's Historical Archive</h3>
+    <p>Personal Research • History • Discovery</p>
+    <p>A growing collection of knowledge and historical records.</p>
+
+    <div class="endnotes" aria-labelledby="endnotes-title">
+        <h3 id="endnotes-title">Notes</h3>
+        <ol>
+            <li id="note1">Science Museum Group, “RMS Lusitania (1906),” <em>Science Museum Group Collection</em>, accessed December 9, 2026, <a href="https://collection.sciencemuseumgroup.org.uk/people/cp161128" target="_blank" rel="noopener noreferrer">https://collection.sciencemuseumgroup.org.uk/people/cp161128</a>.</li>
+            <li id="note2">Royal Museums Greenwich, “RMS Titanic Facts” and “Research Guide D1: RMS Titanic,” accessed December 9, 2026, <a href="https://www.rmg.co.uk/stories/maritime-history/rms-titanic-facts" target="_blank" rel="noopener noreferrer">https://www.rmg.co.uk/stories/maritime-history/rms-titanic-facts</a>; <a href="https://www.rmg.co.uk/collections/research-guides/research-guide-d1-rms-titanic-fact-sheet" target="_blank" rel="noopener noreferrer">Titanic fact sheet</a>.</li>
+            <li id="note3">SS United States Conservancy, “History: The Glory Years,” <em>SS United States Conservancy</em>, accessed December 9, 2026, <a href="https://www.ssusc.org/history-the-glory-years" target="_blank" rel="noopener noreferrer">https://www.ssusc.org/history-the-glory-years</a>.</li>
+        </ol>
+        <div class="bibliography">
+            <h3>Bibliography</h3>
+            <ol>
+                <li>Royal Museums Greenwich. “RMS Titanic Facts.” <em>Royal Museums Greenwich</em>. Accessed December 9, 2026. <a href="https://www.rmg.co.uk/stories/maritime-history/rms-titanic-facts" target="_blank" rel="noopener noreferrer">https://www.rmg.co.uk/stories/maritime-history/rms-titanic-facts</a>.</li>
+                <li>Royal Museums Greenwich. “Research Guide D1: RMS Titanic.” <em>Royal Museums Greenwich</em>. Accessed December 9, 2026. <a href="https://www.rmg.co.uk/collections/research-guides/research-guide-d1-rms-titanic-fact-sheet" target="_blank" rel="noopener noreferrer">https://www.rmg.co.uk/collections/research-guides/research-guide-d1-rms-titanic-fact-sheet</a>.</li>
+                <li>Science Museum Group. “RMS Lusitania (1906).” <em>Science Museum Group Collection</em>. Accessed December 9, 2026. <a href="https://collection.sciencemuseumgroup.org.uk/people/cp161128" target="_blank" rel="noopener noreferrer">https://collection.sciencemuseumgroup.org.uk/people/cp161128</a>.</li>
+                <li>SS United States Conservancy. “History: The Glory Years.” <em>SS United States Conservancy</em>. Accessed December 9, 2026. <a href="https://www.ssusc.org/history-the-glory-years" target="_blank" rel="noopener noreferrer">https://www.ssusc.org/history-the-glory-years</a>.</li>
+            </ol>
+        </div>
+        <p class="sources-note">These notes document the civilian ocean-liner passages currently cited in this archive. Other sections still need their own source-by-source citations.</p>
+    </div>
+</footer>
+
+
+<script>
+
+/* =====================================
+   IMAGE ERROR HANDLING
+===================================== */
+
+function imageError(img) {
+    const fallback = document.createElement("div");
+    fallback.className = "image-fallback";
+    fallback.textContent = "Photograph unavailable";
+    img.replaceWith(fallback);
+}
+
+
+/* =====================================
+   HISTORICAL DATABASE
+===================================== */
+
+const database = {
+
+maritime: [
+
+
+{
+name:"RMS Lusitania",
+subtitle:"Cunard Ocean Liner • Blue Riband Record Holder",
+image:"https://commons.wikimedia.org/wiki/Special:FilePath/Lusitania_1907.jpg",
+description:`RMS Lusitania was a British ocean liner built for the Cunard Line by John Brown & Company in Scotland. She entered service in 1907 and became famous for her speed, briefly holding the Blue Riband for the fastest Atlantic crossing.
+
+Lusitania was designed for high-speed transatlantic travel and became one of the best-known passenger ships of the early twentieth century. Her career changed dramatically during World War I, when submarine warfare made civilian travel across the Atlantic increasingly dangerous.
+
+On May 7, 1915, while sailing from New York toward Liverpool, Lusitania was torpedoed by the German submarine U-20 off the southern coast of Ireland. She sank quickly, with a great loss of life.
+
+The sinking caused international outrage and intensified debate in the United States about the war and the dangers faced by civilians at sea. The ship's loss remains one of the defining maritime tragedies of World War I. <sup class="note-ref"><a href="#note1" aria-label="Endnote 1">[1]</a></sup>`,
+facts:[["1907","Entered service"],["Cunard Line","Shipping company"],["John Brown & Co.","Shipbuilder"],["Blue Riband","Former record holder"],["May 7, 1915","Sank"],["World War I","Historical era"]]
+},
+
+
+
+{
+name:"RMS Olympic",
+subtitle:"Olympic-class Ocean Liner • The Old Reliable",
+image:"https://commons.wikimedia.org/wiki/Special:FilePath/RMS_Olympic,_1911.JPG",
+description:`Starting off strong, the RMS Olympic was the oldest sister ship of the RMS Titanic and RMS Britannic.
+
+The keel for RMS Olympic was laid on December 16, 1908, at Harland and Wolff's shipyard in Belfast, Ireland.
+
+She entered service in 1911, with her maiden voyage taking place on June 14, 1911. She sailed for approximately 24 years, making her one of the most successful and long-lived ocean liners of her era.
+
+During World War I, she served as a troop transport ship from 1915 to 1919. Her wartime service included an extraordinary encounter with the German submarine U-103, which she rammed and sank in May 1918.
+
+After the war, she was refitted for commercial passenger service and returned to the Atlantic shipping routes.
+
+Her final voyage took place in April 1935. She was subsequently sold for dismantling and scrapped in Scotland.
+
+Between her passenger career and wartime service, Olympic left behind an extraordinary legacy. She became known as "Old Reliable." <sup class="note-ref"><a href="#note2" aria-label="Endnote 2">[2]</a></sup>`,
+facts:[["1908","Keel laid"],["1911","Entered service"],["1915-1919","Troop transport"],["1935","Retired"],["24 years","Approximate service"],["Belfast","Built in"]]
+},
+
+{
+name:"RMS Titanic",
+subtitle:"Olympic-class Ocean Liner",
+image:"https://commons.wikimedia.org/wiki/Special:FilePath/RMS_Titanic_3.jpg",
+description:`RMS Titanic was the second ship of the Olympic class, built by Harland and Wolff in Belfast, Ireland, for the White Star Line.
+
+She was designed as a prestigious transatlantic passenger liner, emphasizing comfort, size, and luxury.
+
+Titanic began her maiden voyage from Southampton on April 10, 1912, bound for New York.
+
+The voyage ended in disaster in April 1912 after the ship struck an iceberg in the North Atlantic and sank.
+
+The disaster became one of the most significant events in maritime history and led to major changes in international maritime safety practices.
+
+Titanic's legacy continues to influence shipbuilding, maritime safety, historical research, and popular culture. <sup class="note-ref"><a href="#note2" aria-label="Endnote 2">[2]</a></sup>`,
+facts:[["1911","Launched"],["1912","Maiden voyage"],["White Star","Shipping line"],["Belfast","Built in"],["Olympic class","Ship class"]]
+},
+
+{
+name:"HMHS Britannic",
+subtitle:"The Third Olympic-class Sister Ship",
+image:"https://commons.wikimedia.org/wiki/Special:FilePath/HMHS_Britannic.jpg",
+description:`HMHS Britannic was the third and final ship of the Olympic class.
+
+She was originally intended to operate as a passenger liner for the White Star Line, following her sisters Olympic and Titanic.
+
+During World War I, Britannic was requisitioned for service as a hospital ship.
+
+In November 1916, while operating in the Aegean Sea, she struck a naval mine and sank near the Greek island of Kea.
+
+Although her commercial career never began, Britannic remains an important part of Olympic-class history.
+
+Her wreck is an important subject of underwater archaeology and maritime research. <sup class="note-ref"><a href="#note2" aria-label="Endnote 2">[2]</a></sup>`,
+facts:[["1914","Launched"],["1915","Hospital ship service"],["1916","Sank"],["Olympic class","Ship class"],["White Star","Shipping line"]]
+},
+
+{
+name:"SS United States",
+subtitle:"American Transatlantic Ocean Liner",
+image:"https://upload.wikimedia.org/wikipedia/commons/8/8b/SS_United_States_on_maiden_voyage_from_Southampton_%28cropped%29.jpg",
+description:`SS United States was an American ocean liner built by the Newport News Shipbuilding and Dry Dock Company for United States Lines.
+
+Entering service in 1952, she was designed for fast transatlantic crossings and became famous for setting the westbound transatlantic speed record on her maiden voyage.
+
+Her design combined passenger accommodation with an emphasis on speed and advanced engineering.
+
+She remained an important symbol of American commercial shipbuilding and transatlantic passenger travel.
+
+She was withdrawn from regular passenger service in 1969. Her long preservation story later became a major part of her legacy.
+
+Her record-breaking career makes her one of the most significant American ocean liners in history. <sup class="note-ref"><a href="#note3" aria-label="Endnote 3">[3]</a></sup>`,
+facts:[["1952","Entered service"],["1969","Withdrawn"],["United States","Built in"],["Ocean liner","Ship type"],["Blue Riband","Record holder"]]
+}
+
+],
+
+/* NAVAL HISTORY */
+
+naval:[
+
+
+{
+name:"KMS Bismarck",
+subtitle:"Bismarck-class Battleship • German Navy",
+image:"https://commons.wikimedia.org/wiki/Special:FilePath/German_Battleship_Bismarck_in_the_Grimstadfjord.jpg",
+description:`Bismarck was a German battleship and the lead ship of her class. Built by Blohm & Voss in Hamburg, she was commissioned in August 1940 and became one of the most famous warships of World War II.
+
+In May 1941, Bismarck began her first major Atlantic operation alongside the heavy cruiser Prinz Eugen. During the Battle of the Denmark Strait, the British battlecruiser HMS Hood was sunk and HMS Prince of Wales was damaged.
+
+Bismarck was later located by British forces. Damage sustained during the pursuit left the battleship unable to steer effectively, and British ships caught up with her on May 27, 1941. Bismarck sank in the North Atlantic.
+
+Her short operational career, the loss of HMS Hood, and the extensive pursuit that followed made Bismarck one of the most studied naval stories of the Second World War.`,
+facts:[["August 1940","Commissioned"],["Germany","Navy"],["Bismarck class","Ship class"],["Blohm & Voss","Shipbuilder"],["May 1941","Final operation"],["North Atlantic","Wreck location"]]
+},
+
+
+
+{
+name:"HMS Dreadnought",
+subtitle:"The Battleship That Changed Naval History",
+image:"https://commons.wikimedia.org/wiki/Special:FilePath/HMS_Dreadnought_%281906%29.jpg",
+description:`HMS Dreadnought was a British battleship commissioned in 1906.
+
+Her design represented a major change in battleship construction. She combined an all-big-gun main armament concept with steam turbine propulsion.
+
+The introduction of Dreadnought was so influential that a new generation of battleships became known as dreadnoughts.
+
+Her arrival made many older battleship designs appear outdated and helped accelerate the international naval arms race before World War I.
+
+She remains one of the most influential warships in modern naval history.`,
+facts:[["1906","Commissioned"],["United Kingdom","Navy"],["Battleship","Ship type"],["Dreadnought","Ship class"]]
+},
+
+{
+name:"USS Iowa (BB-61)",
+subtitle:"Iowa-class Battleship",
+image:"https://commons.wikimedia.org/wiki/Special:FilePath/USS_Iowa.jpg",
+description:`USS Iowa was the lead ship of the Iowa-class battleships of the United States Navy.
+
+Commissioned in 1943, she served during World War II and later participated in operations during the Korean War.
+
+The Iowa class was designed to combine heavy protection, substantial firepower, and high speed.
+
+USS Iowa also underwent later modernization and returned to service during the 1980s.
+
+She is now preserved as a museum ship in Los Angeles, California, allowing visitors to explore her history and naval heritage.`,
+facts:[["1943","Commissioned"],["United States","Navy"],["Iowa class","Ship class"],["Battleship","Ship type"],["Museum ship","Current status"]]
+},
+
+{
+name:"USS Enterprise (CV-6)",
+subtitle:"Yorktown-class Aircraft Carrier",
+image:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ2FDxXVgjmoFVTRnejJ0cGwhcu5PQgJlM6uilXGReAfg&s",
+description:`USS Enterprise was a Yorktown-class aircraft carrier of the United States Navy.
+
+Commissioned in 1938, she became one of the most distinguished American aircraft carriers of World War II.
+
+Enterprise participated in numerous major Pacific campaigns and became famous for her extensive wartime service.
+
+She earned numerous decorations for her contributions and became known by the nickname "The Big E."
+
+Her career made her one of the most historically significant American naval vessels of the twentieth century.`,
+facts:[["1938","Commissioned"],["United States","Navy"],["Yorktown","Ship class"],["Aircraft carrier","Ship type"]]
+},
+
+{
+name:"HMS Warspite",
+subtitle:"Queen Elizabeth-class Battleship",
+image:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRyv22CaoWXI8rtUWCk6OB2RaSKVy7osh8oZqH2U23S-A&s=10",
+description:`HMS Warspite was a British Queen Elizabeth-class battleship commissioned during World War I.
+
+She served through both World Wars and became famous for her long and distinguished naval career.
+
+Warspite participated in significant operations in the Mediterranean and other theaters.
+
+Her service included major engagements during World War II.
+
+She became one of the best-known battleships of the Royal Navy and earned a reputation for resilience and longevity.`,
+facts:[["1915","Commissioned"],["United Kingdom","Navy"],["Queen Elizabeth","Ship class"],["Battleship","Ship type"]]
+}
+
+],
+
+/* MILITARY TANKS */
+
+tanks:[
+
+
+{
+name:"Panzer VIII Maus",
+subtitle:"German Super-Heavy Tank Prototype",
+image:"https://commons.wikimedia.org/wiki/Special:FilePath/Panzer_VIII_%E2%80%98Maus%E2%80%99_%2837792126976%29.jpg",
+description:`The Panzerkampfwagen VIII Maus was an experimental German super-heavy tank developed during World War II. It was an extremely ambitious design intended to combine extraordinary size and protection, but its immense weight created serious transportation and mobility challenges.
+
+Development took place during the later years of the war. Only two prototype hulls were built, and the project never reached mass production or operational service.
+
+The surviving Maus displayed in Russia was assembled from components of the two prototypes. Today, it is remembered as an unusual example of the increasingly ambitious and impractical vehicle projects pursued during the final years of World War II.
+
+Although it never became a battlefield tank, the Maus remains notable as the heaviest fully enclosed armored fighting vehicle ever built.`,
+facts:[["1943–1944","Prototype development"],["Germany","Country"],["Super-heavy tank","Vehicle type"],["2","Prototype hulls built"],["Never entered service","Operational status"],["Kubinka, Russia","Surviving vehicle"]]
+},
+
+
+
+{
+name:"T-34-85",
+subtitle:"Soviet Medium Tank",
+image:"https://commons.wikimedia.org/wiki/Special:FilePath/T-34-85_Tank_%28USSR%29.jpg",
+description:`The T-34-85 was a major development of the Soviet T-34 medium tank.
+
+Introduced during World War II, it featured a redesigned turret and an improved main armament compared with earlier T-34 versions.
+
+The T-34-85 became one of the most recognizable armored vehicles of the twentieth century.
+
+Its combination of mobility, protection, and practical production made it an important part of Soviet armored forces.
+
+The vehicle continued to serve in many countries long after World War II.`,
+facts:[["1944","Introduced"],["Soviet Union","Country"],["Medium tank","Vehicle type"],["T-34 family","Tank family"]]
+},
+
+{
+name:"M4 Sherman",
+subtitle:"American Medium Tank",
+image:"https://commons.wikimedia.org/wiki/Special:FilePath/M4_Sherman_tank.jpg",
+description:`The M4 Sherman was an American medium tank developed during World War II.
+
+It became the primary tank of American armored forces during much of the war and was also supplied to several Allied nations.
+
+The Sherman was produced in large numbers and became known for its adaptability and many different variants.
+
+It served in several theaters of World War II and continued to see use in conflicts after the war.
+
+The M4 Sherman remains one of the most recognizable American tanks in history.`,
+facts:[["1942","Entered service"],["United States","Country"],["Medium tank","Vehicle type"],["World War II","Era"]]
+},
+
+{
+name:"Tiger I",
+subtitle:"German Heavy Tank",
+image:"https://tankmuseum.org/wp-content/uploads/2020/04/Tiger-I-feat-1100x500.jpg",
+description:`The Tiger I was a German heavy tank introduced during World War II.
+
+It became widely recognized for its substantial armor and powerful reputation on the battlefield.
+
+The vehicle was produced in comparatively limited numbers and required considerable maintenance.
+
+Its appearance influenced the development and design of armored vehicles during the war.
+
+Today, the Tiger I remains one of the most studied and recognizable tanks of World War II.`,
+facts:[["1942","Introduced"],["Germany","Country"],["Heavy tank","Vehicle type"],["World War II","Era"]]
+},
+
+{
+name:"M1 Abrams",
+subtitle:"American Main Battle Tank",
+image:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSqnxdq37uMEyydniRhq8Va_nrjNFytx0qrK59fOuhiQQ&s=10",
+description:`The M1 Abrams is an American main battle tank introduced into service in 1980.
+
+It was developed to provide the United States Army with a modern armored vehicle combining mobility, protection, and advanced technology.
+
+Over the decades, the Abrams has undergone several modernization programs, producing different variants.
+
+It remains one of the most recognizable modern American military vehicles.
+
+Its long service history makes it an important subject in the study of modern armored vehicle development.`,
+facts:[["1980","Entered service"],["United States","Country"],["Main battle tank","Vehicle type"],["Abrams","Vehicle family"]]
+}
+
+]
+
+};
+
+
+/* =====================================
+   IMAGE GENERATION FOR GALLERIES
+===================================== */
+
+function vehicleImageMarkup(vehicle, detail = false) {
+    if (typeof vehicle.image === "string" && vehicle.image.trim().startsWith("<svg")) {
+        // Encode the inline SVG as a self-contained data image. This avoids
+        // external image requests and works in both gallery cards and details.
+        const svg = vehicle.image.replace('class="vehicle-illustration"', `class="vehicle-illustration${detail ? " detail-illustration" : ""}"`);
+        const dataUri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+        return `<img class="vehicle-illustration${detail ? " detail-illustration" : ""}" src="${dataUri}" alt="${vehicle.name}" loading="eager">`;
+    }
+    return `<img src="${vehicle.image}" alt="${vehicle.name}" loading="lazy" onerror="imageError(this)">`;
+}
+
+function buildGallery(category) {
+
+    const gallery = document.getElementById(category + "-gallery");
+
+    database[category].forEach((vehicle,index) => {
+
+        const card = document.createElement("div");
+        card.className = "vehicle-card";
+
+        const imageHolder = document.createElement("div");
+        imageHolder.innerHTML = vehicleImageMarkup(vehicle);
+        const imageElement = imageHolder.firstElementChild;
+
+        const title = document.createElement("h3");
+        title.textContent = vehicle.name;
+
+        const subtitle = document.createElement("p");
+        subtitle.textContent = vehicle.subtitle;
+
+        const label = document.createElement("div");
+        label.className = "select-label";
+        label.textContent = "View historical record →";
+
+        card.append(imageElement,title,subtitle,label);
+
+        card.addEventListener("click", () => {
+            showDetails(category,index);
+        });
+
+        gallery.appendChild(card);
+
+    });
+
+}
+
+
+/* =====================================
+   SHOW FULL VEHICLE RECORD
+===================================== */
+
+function showDetails(category,index) {
+
+    const vehicle = database[category][index];
+
+    const gallery = document.getElementById(category+"-gallery");
+    const detail = document.getElementById(category+"-detail");
+
+    gallery.style.display = "none";
+
+    const factsHTML = vehicle.facts.map(fact => `
+        <div class="fact">
+            <strong>${fact[0]}</strong>
+            <span>${fact[1]}</span>
+        </div>
+    `).join("");
+
+    detail.innerHTML = `
+        <button class="back-button" onclick="backToGallery('${category}')">
+            ← Back to collection
+        </button>
+
+        <div class="details">
+
+            ${vehicleImageMarkup(vehicle, true)}
+
+            <div class="details-content">
+
+                <h2>${vehicle.name}</h2>
+
+                <div class="subtitle">${vehicle.subtitle}</div>
+
+                <div class="description">${vehicle.description}</div>
+
+                <div class="facts">
+                    ${factsHTML}
+                </div>
+
+            </div>
+
+        </div>
+    `;
+
+    detail.scrollIntoView({behavior:"smooth",block:"start"});
+
+}
+
+
+/* =====================================
+   RETURN TO GALLERY
+===================================== */
+
+function backToGallery(category) {
+
+    document.getElementById(category+"-detail").innerHTML = "";
+
+    document.getElementById(category+"-gallery").style.display = "grid";
+
+    window.scrollTo({top:0,behavior:"smooth"});
+
+}
+
+
+/* =====================================
+   MAIN PAGE NAVIGATION
+===================================== */
+
+function openPage(page) {
+
+    document.querySelectorAll(".page").forEach(section => {
+        section.classList.remove("active");
+    });
+
+    document.querySelectorAll("nav button").forEach(button => {
+        button.classList.remove("active");
+    });
+
+    document.getElementById(page).classList.add("active");
+
+    const selectedButton = document.querySelector(
+        'nav button[data-page="'+page+'"]'
+    );
+
+    if(selectedButton) {
+        selectedButton.classList.add("active");
+    }
+
+    window.scrollTo({top:0,behavior:"smooth"});
+
+}
+
+document.querySelectorAll("nav button").forEach(button => {
+    button.addEventListener("click", () => {
+        openPage(button.dataset.page);
+    });
+});
+
+
+/* =====================================
+   START WEBSITE
+===================================== */
+
+buildGallery("maritime");
+buildGallery("naval");
+buildGallery("tanks");
+
+</script>
+
+</body>
+</html>
