@@ -1,0 +1,3254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iron & Ocean: Historical Combat & Crossing</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; user-select: none; }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0b111a;
+            font-family: 'Inter', sans-serif;
+            color: #f1f5f9;
+        }
+        #game-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+        }
+        .font-display { font-family: 'Cinzel', serif; }
+        .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+        
+        /* Glassmorphism HUD panels */
+        .hud-panel {
+            background: rgba(12, 18, 28, 0.78);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+        .btn-gold {
+            background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+            border: 1px solid rgba(253, 224, 71, 0.4);
+            transition: all 0.2s ease;
+        }
+        .btn-gold:hover {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(217, 119, 6, 0.4);
+        }
+        .btn-steel {
+            background: linear-gradient(135deg, #334155 0%, #1e293b 100%);
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            transition: all 0.2s ease;
+        }
+        .btn-steel:hover {
+            background: linear-gradient(135deg, #475569 0%, #334155 100%);
+            border-color: rgba(226, 232, 240, 0.6);
+            transform: translateY(-1px);
+        }
+        .card-active {
+            border-color: #f59e0b !important;
+            background: rgba(30, 41, 59, 0.92) !important;
+            box-shadow: 0 0 24px rgba(245, 158, 11, 0.25);
+        }
+        /* Custom Scrollbar for vehicle roster */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.6); border-radius: 3px; }
+        /* Mobile-only touch controls and compact HUD layout */
+        #mobile-controls { display: none; }
+        #mobile-controls.hidden { display: none !important; }
+        @media (pointer: coarse), (max-width: 700px) {
+            #mobile-controls { display: flex; }
+            #game-hud > .absolute.top-4.left-1\/2 { max-width: calc(100vw - 16px); gap: 10px; padding: 8px 10px; }
+            #enemy-hp-panel { top: 76px; left: 8px; width: min(42vw, 190px); max-height: 24vh; padding: 8px; }
+            #game-hud > .absolute.bottom-4.left-4 { left: 8px; bottom: 118px; width: min(48vw, 220px); padding: 9px; }
+            #game-hud > .absolute.bottom-4.right-4 { right: 8px; bottom: 118px; width: min(43vw, 190px); padding: 8px; }
+            #radar-container { height: 90px; }
+            #global-top-bar { top: max(8px, env(safe-area-inset-top)); left: 8px; }
+            #btn-main-menu, #btn-camera-toggle { padding: 8px 10px; font-size: 11px; }
+            #mobile-controls, #mobile-liner-controls { position: fixed; z-index: 25; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom)); justify-content: space-between; align-items: end; padding: 0 12px; pointer-events: none; gap: 12px; }
+            #mobile-liner-controls { display: flex; }
+            #mobile-liner-controls.hidden { display: none !important; }
+            .mobile-pad { display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 44px); gap: 5px; pointer-events: auto; }
+            .mobile-key { border: 1px solid rgba(226,232,240,.45); background: rgba(15,23,42,.82); color: #f8fafc; border-radius: 12px; font: 700 17px 'Inter',sans-serif; touch-action: none; box-shadow: 0 4px 12px #0008; }
+            .mobile-key:active { background: rgba(180,83,9,.95); }
+            .mobile-key[data-code="KeyW"] { grid-column: 2; grid-row: 1; }
+            .mobile-key[data-code="KeyA"] { grid-column: 1; grid-row: 2; }
+            .mobile-key[data-code="KeyS"] { grid-column: 2; grid-row: 2; }
+            .mobile-key[data-code="KeyD"] { grid-column: 3; grid-row: 2; }
+            .mobile-joystick { width: 132px; height: 132px; border-radius: 50%; border: 2px solid rgba(226,232,240,.62); background: radial-gradient(circle,rgba(148,163,184,.20),rgba(15,23,42,.82)); box-shadow: 0 5px 18px #0009,inset 0 0 18px #0008; position: relative; pointer-events: auto; touch-action: none; }
+            .mobile-joystick::before { content: 'MOVE'; position: absolute; inset: 0; display: grid; place-items: center; color: #cbd5e1; font: 700 10px 'JetBrains Mono',monospace; letter-spacing: 2px; opacity: .6; }
+            .joystick-knob { position: absolute; width: 54px; height: 54px; border-radius: 50%; left: 50%; top: 50%; transform: translate(-50%,-50%); background: linear-gradient(145deg,#e2e8f0,#64748b); border: 2px solid #f8fafc; box-shadow: 0 3px 12px #000b; pointer-events: none; }
+            .mobile-action { min-width: 68px; min-height: 54px; padding: 8px; font-size: 12px; pointer-events: auto; border: 1px solid rgba(226,232,240,.45); background: rgba(15,23,42,.82); color: #f8fafc; border-radius: 12px; font: 700 12px 'Inter',sans-serif; touch-action: none; box-shadow: 0 4px 12px #0008; }
+            .mobile-action:active { background: rgba(180,83,9,.95); }
+            #mobile-aim-hint { position: fixed; right: 16px; bottom: 154px; z-index: 24; color: #e2e8f0; background: #0f172acc; border: 1px solid #94a3b866; border-radius: 8px; padding: 6px 9px; font: 10px 'JetBrains Mono',monospace; pointer-events: none; }
+            @media (orientation: landscape) { .mobile-joystick { width: 112px; height: 112px; } .joystick-knob { width: 48px; height: 48px; } #mobile-aim-hint { bottom: 130px; } }
+        }
+        @media (max-width: 420px) {
+            #hud-mode-label, #hud-stat1-label, #hud-stat2-label { font-size: 8px; }
+            #hud-vessel-name { font-size: 11px; }
+            #game-hud > .absolute.top-4.left-1\/2 { left: 50%; transform: translateX(-50%); width: calc(100vw - 12px); justify-content: space-between; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Three.js WebGL Viewport -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Persistent Top-Left Main Menu Button (Always Accessible) -->
+    <div id="global-top-bar" class="fixed top-4 left-4 z-40 flex items-center gap-3 pointer-events-auto">
+        <button id="btn-main-menu" onclick="GameApp.returnToMenu()" class="hidden btn-steel px-4 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 shadow-lg text-slate-100 cursor-pointer">
+            <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+            <span>Main Menu</span>
+        </button>
+        <button id="btn-camera-toggle" onclick="GameApp.cycleCamera()" class="hidden hud-panel px-3.5 py-2.5 rounded-xl text-xs font-mono-tech text-slate-200 hover:border-amber-400/60 transition cursor-pointer">
+            CAM: CHASE [C]
+        </button>
+    </div>
+
+    <!-- MAIN MENU OVERLAY -->
+    <div id="main-menu" class="fixed inset-0 z-30 flex flex-col justify-between p-4 sm:p-8 bg-gradient-to-b from-slate-950/75 via-slate-900/55 to-slate-950/85 backdrop-blur-xs overflow-y-auto">
+        <!-- Header -->
+        <header class="max-w-6xl w-full mx-auto text-center pt-2">
+            <div class="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-mono-tech tracking-widest uppercase mb-2">
+                3D Historical Simulation & Combat
+            </div>
+            <h1 class="font-display text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-wide text-white drop-shadow-md">
+                IRON <span class="text-amber-400">&amp;</span> OCEAN
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base max-w-2xl mx-auto mt-2">
+                Command legendary armored tanks, dreadnoughts &amp; carriers, or race the great transatlantic ocean liners from New York to England.
+            </p>
+        </header>
+
+        <!-- Mode & Vehicle Selection Container -->
+        <main class="max-w-6xl w-full mx-auto my-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <!-- Left Column: 3 Modes -->
+            <div class="lg:col-span-4 flex flex-col gap-3">
+                <h2 class="text-xs font-mono-tech uppercase tracking-wider text-slate-400 px-1">1. Select Theater / Mode</h2>
+                
+                <button onclick="GameApp.selectMode('tank')" id="mode-card-tank" class="hud-panel p-4 rounded-2xl text-left transition cursor-pointer card-active">
+                    <div class="flex items-center justify-between">
+                        <span class="font-display font-bold text-lg text-amber-300">Armored Tank Play</span>
+                        <span class="text-xs font-mono-tech px-2 py-0.5 rounded bg-amber-500/20 text-amber-200">GROUND</span>
+                    </div>
+                    <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                        Drive across rolling hills, aim your turret, and destroy enemy armor with ballistic shells and realistic ammo cook-off physics.
+                    </p>
+                </button>
+
+                <button onclick="GameApp.selectMode('warship')" id="mode-card-warship" class="hud-panel p-4 rounded-2xl text-left transition cursor-pointer">
+                    <div class="flex items-center justify-between">
+                        <span class="font-display font-bold text-lg text-sky-300">Warship Naval Combat</span>
+                        <span class="text-xs font-mono-tech px-2 py-0.5 rounded bg-sky-500/20 text-sky-200">SURFACE</span>
+                    </div>
+                    <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                        Command historic battleships or USS Enterprise. Fire heavy broadsides, launch dive bombers, and witness realistic progressive flooding &amp; capsizing.
+                    </p>
+                </button>
+
+                <button onclick="GameApp.selectMode('liner')" id="mode-card-liner" class="hud-panel p-4 rounded-2xl text-left transition cursor-pointer">
+                    <div class="flex items-center justify-between">
+                        <span class="font-display font-bold text-lg text-emerald-300">Ocean Liner Crossing</span>
+                        <span class="text-xs font-mono-tech px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200">ATLANTIC RACE</span>
+                    </div>
+                    <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                        Race Titanic, Lusitania, Olympic, Britannic, and SS United States from New York Harbor to England across North Atlantic swells and ice fields.
+                    </p>
+                </button>
+            </div>
+
+            <!-- Right Column: Vehicle Roster & Launch -->
+            <div class="lg:col-span-8 hud-panel p-5 rounded-2xl flex flex-col justify-between">
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-700/70">
+                        <h2 id="roster-heading" class="text-sm font-mono-tech uppercase tracking-wider text-amber-300">
+                            2. Select Historical Tank
+                        </h2>
+                        <span id="controls-hint" class="text-xs font-mono-tech text-slate-400">
+                            WASD: Drive | Arrows: Turret | Space: Fire
+                        </span>
+                    </div>
+
+                    <!-- Dynamic Vehicle Grid -->
+                    <div id="vehicle-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4"></div>
+                </div>
+
+                <!-- Selected Vehicle Spec Bar & Deploy Button -->
+                <div class="mt-5 pt-4 border-t border-slate-700/70 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div id="selected-summary" class="text-xs text-slate-300">
+                        <div class="font-bold text-base text-white" id="summary-name">T-34-85</div>
+                        <div id="summary-desc" class="text-slate-400 mt-0.5">Soviet Medium Tank • 85mm ZiS-S-53 Gun • High Mobility</div>
+                    </div>
+                    <button onclick="GameApp.startSelectedMode()" class="btn-gold w-full sm:w-auto px-8 py-3.5 rounded-xl font-bold text-white tracking-wide shadow-xl cursor-pointer text-sm sm:text-base">
+                        START SELECTED VEHICLE &rarr;
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Footer Controls Legend -->
+        <footer class="max-w-6xl w-full mx-auto text-center text-xs text-slate-400 font-mono-tech pb-1">
+            CONTROLS: [W/A/S/D] Drive / Helm / Throttle &bull; [ARROWS] Turret Aim / Camera &bull; [SPACE] Fire Salvo / Launch Strike &bull; [C] Camera View
+        </footer>
+    </div>
+
+    <!-- IN-GAME HUD OVERLAY -->
+    <div id="game-hud" class="hidden fixed inset-0 z-20 pointer-events-none">
+        <div id="enemy-hp-panel" class="absolute top-20 left-4 hud-panel p-3 rounded-xl w-60 max-h-64 overflow-y-auto">
+            <div class="text-[10px] font-mono-tech uppercase tracking-wider text-red-300 mb-2">Enemy Integrity</div>
+            <div id="enemy-hp-list" class="space-y-2"></div>
+        </div>
+        <!-- Top Center Mission / Race Status -->
+        <div class="absolute top-4 left-1/2 -translate-x-1/2 hud-panel px-5 py-2.5 rounded-2xl flex items-center gap-6 text-xs sm:text-sm">
+            <div>
+                <div class="text-[10px] font-mono-tech uppercase text-slate-400" id="hud-mode-label">ARMORED ENGAGEMENT</div>
+                <div class="font-bold text-white" id="hud-vessel-name">T-34-85</div>
+            </div>
+            <div class="h-7 w-px bg-slate-700"></div>
+            <div>
+                <div class="text-[10px] font-mono-tech uppercase text-slate-400" id="hud-stat1-label">HOSTILES REMAINING</div>
+                <div class="font-mono-tech font-bold text-amber-400" id="hud-stat1-val">4</div>
+            </div>
+            <div class="h-7 w-px bg-slate-700"></div>
+            <div>
+                <div class="text-[10px] font-mono-tech uppercase text-slate-400" id="hud-stat2-label">SPEED / HEADING</div>
+                <div class="font-mono-tech font-bold text-sky-300" id="hud-stat2-val">0 km/h | 000°</div>
+            </div>
+        </div>
+
+        <!-- Center Dynamic Reticle (Tank & Warship Modes) -->
+        <div id="combat-reticle" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+            <div class="w-16 h-16 rounded-full border border-amber-400/50 flex items-center justify-center relative">
+                <div class="w-1.5 h-1.5 rounded-full bg-amber-400"></div>
+                <div class="absolute top-0 left-1/2 -translate-x-1/2 w-0.5 h-2.5 bg-amber-400/70"></div>
+                <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-0.5 h-2.5 bg-amber-400/70"></div>
+                <div class="absolute left-0 top-1/2 -translate-y-1/2 w-2.5 h-0.5 bg-amber-400/70"></div>
+                <div class="absolute right-0 top-1/2 -translate-y-1/2 w-2.5 h-0.5 bg-amber-400/70"></div>
+            </div>
+            <div id="reticle-range" class="mt-1.5 px-2 py-0.5 rounded bg-slate-950/75 text-[11px] font-mono-tech text-amber-300 border border-amber-500/30">
+                RANGE: 450m | READY
+            </div>
+        </div>
+
+        <!-- Combat Log / Event Toast -->
+        <div id="event-banner" class="hidden absolute top-20 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-red-950/85 border border-red-400/50 text-red-200 text-xs font-mono-tech tracking-wide shadow-lg">
+            HIT CONFIRMED!
+        </div>
+
+        <!-- Bottom Left: Hull Integrity / Boiler Pressure & Weapons -->
+        <div class="absolute bottom-4 left-4 hud-panel p-4 rounded-2xl w-72 sm:w-80">
+            <div class="flex justify-between items-center text-xs mb-1.5">
+                <span class="font-mono-tech uppercase text-slate-300" id="hud-hp-label">ARMOR INTEGRITY</span>
+                <span class="font-mono-tech font-bold text-emerald-400" id="hud-hp-text">100%</span>
+            </div>
+            <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+                <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-150" style="width: 100%"></div>
+            </div>
+
+            <!-- Secondary Gauge (Reload or Boiler Pressure) -->
+            <div class="flex justify-between items-center text-xs mt-3 mb-1.5">
+                <span class="font-mono-tech uppercase text-slate-300" id="hud-sec-label">MAIN BATTERY RELOAD</span>
+                <span class="font-mono-tech font-bold text-amber-300" id="hud-sec-text">LOADED [SPACE]</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+                <div id="hud-sec-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-75" style="width: 100%"></div>
+            </div>
+
+            <!-- Telegraph / Throttle Readout -->
+            <div class="mt-3 pt-2.5 border-t border-slate-700/70 flex justify-between text-[11px] font-mono-tech text-slate-300">
+                <span id="hud-throttle">ENGINE: STOP</span>
+                <span id="hud-turret">TURRET: 000°</span>
+            </div>
+        </div>
+
+        <!-- Bottom Right: Tactical Radar / Atlantic Crossing Leaderboard -->
+        <div class="absolute bottom-4 right-4 hud-panel p-3.5 rounded-2xl w-56 sm:w-64">
+            <div class="text-[11px] font-mono-tech uppercase text-slate-400 mb-2 flex justify-between">
+                <span id="hud-radar-title">TACTICAL RADAR</span>
+                <span id="hud-radar-sub" class="text-amber-400">ACTIVE</span>
+            </div>
+            <div id="radar-container" class="relative w-full h-40 bg-slate-950/90 rounded-xl border border-slate-700/80 overflow-hidden">
+                <canvas id="radar-canvas" class="w-full h-full"></canvas>
+            </div>
+            <div id="liner-standings" class="hidden space-y-1.5 text-xs font-mono-tech"></div>
+        </div>
+    </div>
+
+    <!-- Mobile controls: analog driving, swipe aiming and flick-to-fire -->
+    <div id="mobile-controls" class="hidden">
+        <div id="mobile-joystick" class="mobile-joystick" aria-label="Vehicle movement joystick"><div id="joystick-knob" class="joystick-knob"></div></div>
+        <button id="mobile-fire" class="mobile-action">FIRE</button>
+    </div>
+    <div id="mobile-liner-controls" class="hidden">
+        <div id="mobile-liner-movement" class="mobile-pad">
+            <button class="mobile-key" data-code="KeyW" aria-label="Ahead">▲</button>
+            <button class="mobile-key" data-code="KeyA" aria-label="Port">◀</button>
+            <button class="mobile-key" data-code="KeyS" aria-label="Astern">▼</button>
+            <button class="mobile-key" data-code="KeyD" aria-label="Starboard">▶</button>
+        </div>
+        <button id="mobile-liner-camera" class="mobile-action">CAMERA</button>
+    </div>
+    <div id="mobile-aim-hint" class="hidden">DRAG: AIM · QUICK FLICK: FIRE</div>
+
+    <!-- REALISTIC OUTCOME / POST-ACTION MODAL (Sinking / Knock-Out / Finish) -->
+    <div id="outcome-modal" class="hidden fixed inset-0 z-30 pointer-events-none flex flex-col justify-end items-center pb-8 px-4">
+        <div class="hud-panel max-w-xl w-full p-6 rounded-2xl border-2 border-red-500/50 pointer-events-auto shadow-2xl text-center">
+            <div id="outcome-badge" class="inline-block px-3 py-1 rounded-full bg-red-500/20 border border-red-400/40 text-red-300 text-xs font-mono-tech uppercase tracking-wider mb-2">
+                VEHICLE KNOCKED OUT
+            </div>
+            <h2 id="outcome-title" class="font-display text-2xl sm:text-3xl font-bold text-white">
+                AMMUNITION RACK DETONATION
+            </h2>
+            <p id="outcome-desc" class="text-slate-300 text-xs sm:text-sm mt-2 leading-relaxed">
+                Penetrating hit ignited propellant charges. Catastrophic turret separation and internal hull burnout observed.
+            </p>
+            <div class="mt-5 flex flex-wrap justify-center gap-3">
+                <button onclick="GameApp.startSelectedMode()" class="btn-gold px-6 py-2.5 rounded-xl font-bold text-sm text-white cursor-pointer">
+                    Play Again
+                </button>
+                <button onclick="GameApp.returnToMenu()" class="btn-steel px-6 py-2.5 rounded-xl font-semibold text-sm text-slate-100 cursor-pointer">
+                    Return to Main Menu
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    /**
+     * ============================================================================
+     * IRON & OCEAN: HISTORICAL COMBAT & CROSSING
+     * Complete 3D Engine, Procedural High-Detail Models, PBR Textures & Physics
+     * ============================================================================
+     */
+
+    // ----------------------------------------------------------------------------
+    // 1. HISTORICAL VEHICLE & VESSEL DATABASE
+    // ----------------------------------------------------------------------------
+    const GAME_DATA = {
+        tank: [
+            {
+                id: 't34_85',
+                name: 'T-34-85',
+                nation: 'USSR (1944)',
+                desc: 'Sloped 45mm armor, cast rounded turret, 85mm ZiS-S-53 gun, external fuel drums.',
+                stats: 'Speed: 55 km/h | Gun: 85mm | Armor: Sloped',
+                hp: 110, maxSpeed: 24, turnSpeed: 1.9, reloadTime: 2.2, damage: 42,
+                color: '#46543c', accentColor: '#2d3626', barrelLen: 5.4, turretScale: 1.0
+            },
+            {
+                id: 'm1_abrams',
+                name: 'M1 Abrams',
+                nation: 'USA (Modern)',
+                desc: 'Chobham composite angular turret & hull, 120mm M256 smoothbore, turbine drive.',
+                stats: 'Speed: 67 km/h | Gun: 120mm | Armor: Composite',
+                hp: 165, maxSpeed: 31, turnSpeed: 2.2, reloadTime: 1.8, damage: 65,
+                color: '#c4b087', accentColor: '#9c8861', barrelLen: 6.4, turretScale: 1.15
+            },
+            {
+                id: 'tiger_1',
+                name: 'Panzer VI Tiger I',
+                nation: 'Germany (1943)',
+                desc: 'Heavy 100mm frontal plate, cylindrical turret, 88mm KwK 36 L/56 with muzzle brake.',
+                stats: 'Speed: 40 km/h | Gun: 88mm | Armor: Heavy',
+                hp: 155, maxSpeed: 18, turnSpeed: 1.35, reloadTime: 2.5, damage: 58,
+                color: '#8f8672', accentColor: '#5c5649', barrelLen: 6.0, turretScale: 1.08
+            },
+            {
+                id: 'sherman_jumbo',
+                name: 'M4A3E2 Sherman Jumbo',
+                nation: 'USA (1944)',
+                desc: 'Up-armored assault Sherman with heavy cast mantlet, thick glacis, and 76mm M1 gun.',
+                stats: 'Speed: 38 km/h | Gun: 76mm | Armor: Assault Heavy',
+                hp: 145, maxSpeed: 19, turnSpeed: 1.65, reloadTime: 1.9, damage: 46,
+                color: '#4f5d42', accentColor: '#36402d', barrelLen: 5.0, turretScale: 1.02
+            },
+            {
+                id: 'maus',
+                name: 'Panzer VIII Maus',
+                nation: 'Germany (Prototype, 1944–45)',
+                desc: 'Super-heavy experimental tank with exceptionally thick armor and a 128mm main gun paired with a 75mm coaxial gun.',
+                stats: 'Speed: 20 km/h | Gun: 128mm + 75mm | Armor: Super-heavy',
+                hp: 260, maxSpeed: 10, turnSpeed: 0.72, reloadTime: 3.2, damage: 92,
+                color: '#777467', accentColor: '#4b493f', barrelLen: 7.4, turretScale: 1.35
+            },
+            {
+                id: 'kv_2',
+                name: 'KV-2',
+                nation: 'Soviet Union (1940–41)',
+                desc: 'Heavy assault tank with a massive box-shaped turret housing a 152mm M-10T bunker-busting howitzer.',
+                stats: 'Speed: 26 km/h | Gun: 152mm Howitzer | Armor: Heavy',
+                hp: 175, maxSpeed: 14, turnSpeed: 1.05, reloadTime: 3.1, damage: 88,
+                color: '#59634b', accentColor: '#343d2c', barrelLen: 4.0, turretScale: 1.42
+            }
+        ],
+        warship: [
+            {
+                id: 'uss_enterprise',
+                name: 'USS Enterprise (CV-6)',
+                nation: 'US Navy • Yorktown-class Carrier',
+                desc: 'Most decorated WWII warship. Launches Dauntless dive-bomber airstrikes + 5-inch dual-purpose guns.',
+                stats: '32.5 Knots | Air Group + 8x 5" Guns | Displacement: 25,500t',
+                hp: 260, maxSpeed: 26, turnSpeed: 0.48, reloadTime: 3.4, damage: 75,
+                type: 'carrier', hullColor: '#4b5563', deckColor: '#3b4a5e', length: 34, beam: 5.4
+            },
+            {
+                id: 'uss_iowa',
+                name: 'USS Iowa (BB-61)',
+                nation: 'US Navy • Iowa-class Battleship',
+                desc: 'Fast battleship with 3 triple 16-inch/50 cal Mark 7 turrets, clipper bow, and teak deck.',
+                stats: '33 Knots | 9x 16-inch Guns | Displacement: 57,500t',
+                hp: 340, maxSpeed: 27, turnSpeed: 0.44, reloadTime: 3.2, damage: 95,
+                type: 'battleship', hullColor: '#475569', deckColor: '#9c7e54', length: 38, beam: 5.2
+            },
+            {
+                id: 'kms_bismarck',
+                name: 'KMS Bismarck',
+                nation: 'Kriegsmarine • Bismarck-class Battleship',
+                desc: 'Heavy German battleship with 4 twin 38cm SK C/34 turrets, Baltic hull stripes, and heavy belt armor.',
+                stats: '30 Knots | 8x 38cm (15") Guns | Displacement: 50,300t',
+                hp: 330, maxSpeed: 24, turnSpeed: 0.45, reloadTime: 3.0, damage: 90,
+                type: 'battleship', hullColor: '#64748b', deckColor: '#a38559', length: 36, beam: 5.5
+            },
+            {
+                id: 'hms_warspite',
+                name: 'HMS Warspite',
+                nation: 'Royal Navy • Queen Elizabeth-class',
+                desc: 'The "Grand Old Lady" with 4 twin 15-inch Mark I turrets and Queen Anne’s Mansion superstructure.',
+                stats: '24 Knots | 8x 15-inch Guns | Displacement: 36,000t',
+                hp: 295, maxSpeed: 20, turnSpeed: 0.50, reloadTime: 2.9, damage: 85,
+                type: 'battleship', hullColor: '#6b7280', deckColor: '#9e8258', length: 32, beam: 5.1
+            },
+            {
+                id: 'hms_dreadnought',
+                name: 'HMS Dreadnought (1906)',
+                nation: 'Royal Navy • All-Big-Gun Pioneer',
+                desc: 'Revolutionary 1906 battleship with 5 twin 12-inch turrets, tripod masts, and twin funnels.',
+                stats: '21 Knots | 10x 12-inch Guns | Displacement: 21,800t',
+                hp: 230, maxSpeed: 18, turnSpeed: 0.55, reloadTime: 2.6, damage: 68,
+                type: 'dreadnought', hullColor: '#52525b', deckColor: '#8c724b', length: 28, beam: 4.7
+            },
+            {
+                id: 'kms_prinz_eugen',
+                name: 'KMS Prinz Eugen',
+                nation: 'Kriegsmarine • Admiral Hipper-class Cruiser',
+                desc: 'Fast German heavy cruiser with 4 twin 20.3cm (8-inch) turrets and high maneuverability.',
+                stats: '32 Knots | 8x 20.3cm Guns | Displacement: 19,050t',
+                hp: 245, maxSpeed: 28, turnSpeed: 0.62, reloadTime: 2.3, damage: 64,
+                type: 'battleship', hullColor: '#68727c', deckColor: '#9b8767', length: 31, beam: 4.8
+            }
+        ],
+        liner: [
+            {
+                id: 'rms_titanic',
+                name: 'RMS Titanic',
+                nation: 'White Star Line (1912)',
+                desc: 'Olympic-class flagship with enclosed forward A-deck promenade, 4 buff & black funnels, triple-screw.',
+                stats: 'Top Speed: 24 Knots | 46,328 GRT | 4 Funnels',
+                maxSpeed: 24.5, accel: 4.2, turnSpeed: 0.42, funnelCount: 4,
+                hullColor: '#14181f', superColor: '#f8fafc', funnelColor: '#d99b52', funnelTop: '#111827', length: 36, beam: 4.6
+            },
+            {
+                id: 'rms_lusitania',
+                name: 'RMS Lusitania',
+                nation: 'Cunard Line (1907)',
+                desc: 'Fast Cunard ocean liner with four tall funnels, a long black hull, and a service speed suited to the Atlantic crossing.',
+                stats: 'Top Speed: 25 Knots | 31,550 GRT | 4 Funnels',
+                maxSpeed: 25.0, accel: 4.8, turnSpeed: 0.46, funnelCount: 4,
+                hullColor: '#14181f', superColor: '#f8fafc', funnelColor: '#000000', funnelTop: '#000000', length: 35, beam: 4.3
+            },
+            {
+                id: 'rms_olympic',
+                name: 'RMS Olympic',
+                nation: 'White Star Line (1911)',
+                desc: '"Old Reliable" — lead ship of the Olympic class with full-length open A-deck promenade and 4 funnels.',
+                stats: 'Top Speed: 24.2 Knots | 45,324 GRT | 4 Funnels',
+                maxSpeed: 24.3, accel: 4.3, turnSpeed: 0.44, funnelCount: 4,
+                hullColor: '#555b60', superColor: '#aeb4b8', funnelColor: '#737a80', funnelTop: '#737a80', length: 36, beam: 4.6, warDazzle: true
+            },
+            {
+                id: 'rms_britannic',
+                name: 'RMS Britannic',
+                nation: 'White Star Line (1915)',
+                desc: 'Largest of the Olympic trio, featuring iconic gantry lifeboat davits, wider beam, and enhanced hull.',
+                stats: 'Top Speed: 25 Knots | 48,158 GRT | Gantry Davits',
+                maxSpeed: 25.0, accel: 4.4, turnSpeed: 0.41, funnelCount: 4,
+                hullColor: '#f4f2e9', superColor: '#f8fafc', funnelColor: '#d9a44f', funnelTop: '#d9a44f', length: 36, beam: 4.9, hospitalShip: true
+            },
+            {
+                id: 'ss_united_states',
+                name: 'SS United States',
+                nation: 'United States Lines (1952)',
+                desc: 'Undefeated Blue Riband holder. Sleek aluminum superstructure and two giant winged red-white-blue funnels.',
+                stats: 'Top Speed: 38+ Knots | 53,329 GRT | 2 Raked Funnels',
+                maxSpeed: 33.5, accel: 6.2, turnSpeed: 0.50, funnelCount: 2,
+                hullColor: '#161b24', superColor: '#ffffff', funnelColor: '#dc2626', funnelTop: '#1d4ed8', length: 39
+            },
+            {
+                id: 'rms_carpathia',
+                name: 'RMS Carpathia',
+                nation: 'Cunard Line (1903)',
+                desc: 'Sturdy Cunard transatlantic liner famous for pushing past her rated speed to rescue Titanic survivors.',
+                stats: 'Top Speed: 17.5 Knots | 13,555 GRT | Twin-Screw',
+                maxSpeed: 21.5, accel: 4.5, turnSpeed: 0.48, funnelCount: 2,
+                hullColor: '#171b20', superColor: '#e7e5df', funnelColor: '#dc2626', funnelTop: '#171717', length: 32, beam: 4.1
+            }
+        ]
+    };
+
+    // ----------------------------------------------------------------------------
+    // 2. PROCEDURAL PBR TEXTURE GENERATOR (NO Z-FIGHTING, HIGH DETAIL)
+    // ----------------------------------------------------------------------------
+    const TextureFactory = {
+        cache: {},
+
+        makeSteelTexture(baseHex, rustAmount = 0.15) {
+            const key = `steel_${baseHex}_${rustAmount}`;
+            if (this.cache[key]) return this.cache[key];
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = baseHex;
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Subtle steel plate grid & rivets
+            ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+            ctx.lineWidth = 2;
+            for (let y = 0; y < 512; y += 64) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(512, y);
+                ctx.stroke();
+                for (let x = 0; x < 512; x += 128) {
+                    const offset = (y / 64) % 2 === 0 ? 0 : 64;
+                    ctx.beginPath();
+                    ctx.moveTo(x + offset, y);
+                    ctx.lineTo(x + offset, y + 64);
+                    ctx.stroke();
+
+                    // Rivets
+                    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+                    for (let r = 8; r < 124; r += 16) {
+                        ctx.fillRect(x + offset + r, y + 4, 2, 2);
+                        ctx.fillRect(x + offset + r, y + 58, 2, 2);
+                    }
+                }
+            }
+
+            // Weathering / subtle grime
+            for (let i = 0; i < 900; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const w = 1 + Math.random() * 3;
+                const h = 4 + Math.random() * 18;
+                ctx.fillStyle = Math.random() < rustAmount
+                    ? 'rgba(110, 58, 28, 0.14)'
+                    : 'rgba(20, 24, 30, 0.08)';
+                ctx.fillRect(x, y, w, h);
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            this.cache[key] = tex;
+            return tex;
+        },
+
+        makeWoodDeckTexture(baseHex = '#9e8156') {
+            const key = `deck_${baseHex}`;
+            if (this.cache[key]) return this.cache[key];
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = baseHex;
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Teak planking lines
+            for (let x = 0; x < 512; x += 16) {
+                ctx.fillStyle = (x / 16) % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+                ctx.fillRect(x, 0, 16, 512);
+                ctx.fillStyle = 'rgba(35, 25, 15, 0.35)';
+                ctx.fillRect(x, 0, 1.5, 512);
+            }
+            for (let y = 0; y < 512; y += 96) {
+                for (let x = 0; x < 512; x += 16) {
+                    const yOff = (x * 7) % 96;
+                    ctx.fillStyle = 'rgba(35, 25, 15, 0.45)';
+                    ctx.fillRect(x, (y + yOff) % 512, 16, 2);
+                }
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 8);
+            this.cache[key] = tex;
+            return tex;
+        },
+
+        makeTerrainTexture() {
+            if (this.cache.terrain) return this.cache.terrain;
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#4e5d3a';
+            ctx.fillRect(0, 0, 512, 512);
+
+            for (let i = 0; i < 6500; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const r = 2 + Math.random() * 10;
+                const palette = ['rgba(62,76,44,0.28)', 'rgba(92,84,58,0.22)', 'rgba(110,122,74,0.22)', 'rgba(54,48,36,0.18)'];
+                ctx.fillStyle = palette[i % palette.length];
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(36, 36);
+            this.cache.terrain = tex;
+            return tex;
+        },
+
+        makeWaterNormalMap() {
+            if (this.cache.water) return this.cache.water;
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#8080ff';
+            ctx.fillRect(0, 0, 256, 256);
+
+            for (let i = 0; i < 1200; i++) {
+                const x = Math.random() * 256;
+                const y = Math.random() * 256;
+                const rx = 6 + Math.random() * 18;
+                const ry = 2 + Math.random() * 6;
+                const grad = ctx.createRadialGradient(x, y, 0, x, y, rx);
+                grad.addColorStop(0, 'rgba(145, 145, 255, 0.35)');
+                grad.addColorStop(1, 'rgba(128, 128, 255, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(45, 45);
+            this.cache.water = tex;
+            return tex;
+        }
+    };
+
+    // ----------------------------------------------------------------------------
+    // 3. HIGH-DETAIL PROCEDURAL 3D VEHICLE & SHIP BUILDERS (ZERO Z-FIGHTING)
+    // ----------------------------------------------------------------------------
+    const ModelBuilder = {
+        /**
+         * Builds a high-poly detailed Tank mesh with separate turret & gun pivot groups
+         */
+        buildTank(spec) {
+            const root = new THREE.Group();
+            const armorTex = TextureFactory.makeSteelTexture(spec.color, 0.14);
+            const darkTex = TextureFactory.makeSteelTexture(spec.accentColor, 0.25);
+
+            const hullMat = new THREE.MeshStandardMaterial({ map: armorTex, roughness: 0.62, metalness: 0.35 });
+            const darkMat = new THREE.MeshStandardMaterial({ map: darkTex, roughness: 0.72, metalness: 0.45 });
+            const trackMat = new THREE.MeshStandardMaterial({ color: 0x222426, roughness: 0.85, metalness: 0.5 });
+            const rubberMat = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.9, metalness: 0.1 });
+
+            // Main Hull Body (elevated cleanly above ground)
+            const hullHeight = spec.id === 'maus' ? 1.65 : (spec.id === 'tiger_1' ? 1.05 : 0.92);
+            const hullWidth = spec.id === 'maus' ? 4.15 : (spec.id === 'tiger_1' ? 2.85 : (spec.id === 'm1_abrams' ? 2.95 : 2.55));
+            const hullLength = spec.id === 'maus' ? 8.2 : (spec.id === 'm1_abrams' ? 5.9 : (spec.id === 'tiger_1' ? 5.5 : (spec.id === 'sherman_jumbo' ? 5.0 : 5.1)));
+
+            const mainHull = new THREE.Mesh(new THREE.BoxGeometry(hullWidth, hullHeight, hullLength), hullMat);
+            mainHull.position.y = 0.95;
+            mainHull.castShadow = true;
+            mainHull.receiveShadow = true;
+            root.add(mainHull);
+
+            // Sloped Glacis Plate (front armor)
+            const glacisAngle = (spec.id === 'tiger_1' || spec.id === 'maus') ? -0.25 : -0.82;
+            const glacis = new THREE.Mesh(new THREE.BoxGeometry(hullWidth - 0.04, 0.22, 1.45), hullMat);
+            glacis.position.set(0, 1.12, hullLength * 0.46);
+            glacis.rotation.x = glacisAngle;
+            glacis.castShadow = true;
+            root.add(glacis);
+
+            // Engine Deck & Louvers (rear, cleanly offset above hull top)
+            const engineDeck = new THREE.Mesh(new THREE.BoxGeometry(hullWidth * 0.78, 0.12, hullLength * 0.38), darkMat);
+            engineDeck.position.set(0, 0.95 + hullHeight * 0.5 + 0.06, -hullLength * 0.26);
+            engineDeck.castShadow = true;
+            root.add(engineDeck);
+
+            // Exhaust pipes & T-34 external cylindrical fuel drums
+            if (spec.id === 't34_85') {
+                const drumGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.85, 16);
+                drumGeo.rotateZ(Math.PI / 2);
+                [-1, 1].forEach(side => {
+                    const drum = new THREE.Mesh(drumGeo, darkMat);
+                    drum.position.set(side * (hullWidth * 0.5 + 0.26), 1.18, -hullLength * 0.28);
+                    drum.castShadow = true;
+                    root.add(drum);
+                });
+            }
+
+            // Left & Right Track Assemblies + Road Wheels
+            const trackOffsetX = hullWidth * 0.5 + 0.24;
+            [-1, 1].forEach(side => {
+                const trackGroup = new THREE.Group();
+                trackGroup.position.set(side * trackOffsetX, 0.52, 0);
+
+                // Track Belt
+                const trackBelt = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.88, hullLength * 0.96), trackMat);
+                trackBelt.castShadow = true;
+                trackGroup.add(trackBelt);
+
+                // Side Armor Skirts (for M1 Abrams & Sherman Jumbo)
+                if (spec.id === 'm1_abrams' || spec.id === 'sherman_jumbo') {
+                    const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.58, hullLength * 0.94), hullMat);
+                    skirt.position.set(side * 0.26, 0.18, 0);
+                    skirt.castShadow = true;
+                    trackGroup.add(skirt);
+                }
+
+                // Detailed Road Wheels (6-7 per side)
+                const wheelCount = spec.id === 'maus' ? 8 : (spec.id === 'tiger_1' ? 8 : (spec.id === 't34_85' ? 5 : 6));
+                const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.48, 18);
+                wheelGeo.rotateZ(Math.PI / 2);
+                for (let w = 0; w < wheelCount; w++) {
+                    const zPos = -hullLength * 0.38 + (w / (wheelCount - 1)) * (hullLength * 0.76);
+                    const wheel = new THREE.Mesh(wheelGeo, rubberMat);
+                    wheel.position.set(0, -0.1, zPos);
+                    trackGroup.add(wheel);
+
+                    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.51, 12).rotateZ(Math.PI / 2), hullMat);
+                    hub.position.set(0, -0.1, zPos);
+                    trackGroup.add(hub);
+                }
+                root.add(trackGroup);
+            });
+
+            // Front fittings: paired headlamps, tow eyes and small hull details.
+            const lampMat = new THREE.MeshStandardMaterial({ color: 0xd8d4b8, emissive: 0x27251d, roughness: 0.28, metalness: 0.25 });
+            [-1, 1].forEach(side => {
+                const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.12, 14), lampMat);
+                lamp.rotation.x = Math.PI / 2;
+                lamp.position.set(side * (hullWidth * 0.34), 1.18, hullLength * 0.48);
+                root.add(lamp);
+                const tow = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.045, 8, 14), darkMat);
+                tow.position.set(side * (hullWidth * 0.38), 0.68, hullLength * 0.48);
+                root.add(tow);
+            });
+
+            // TURRET PIVOT (Rotates Left/Right)
+            const turretPivot = new THREE.Group();
+            turretPivot.position.set(0, 0.95 + hullHeight * 0.5 + 0.02, spec.id === 'm1_abrams' ? 0.15 : 0.25);
+            root.add(turretPivot);
+
+            // Turret Body Geometry tailored per historical tank
+            let turretMesh;
+            if (spec.id === 'm1_abrams') {
+                turretMesh = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.78, 3.1), hullMat);
+                turretMesh.position.set(0, 0.39, -0.2);
+                // Bustle rack
+                const bustle = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.35, 0.75), darkMat);
+                bustle.position.set(0, 0.55, -1.9);
+                turretPivot.add(bustle);
+            } else if (spec.id === 'tiger_1') {
+                turretMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.18, 0.84, 24), hullMat);
+                turretMesh.position.set(0, 0.42, -0.05);
+                const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.55, 16, 1, false, Math.PI * 0.65, Math.PI * 0.7), darkMat);
+                bin.position.set(0, 0.44, -0.85);
+                turretPivot.add(bin);
+            } else {
+                // Cast rounded turret for T-34-85 and Sherman Jumbo
+                const geo = new THREE.CylinderGeometry(0.88 * spec.turretScale, 1.12 * spec.turretScale, 0.82, 24);
+                geo.scale(0.95, 1, 1.25);
+                turretMesh = new THREE.Mesh(geo, hullMat);
+                turretMesh.position.set(0, 0.41, -0.05);
+            }
+            turretMesh.castShadow = true;
+            turretPivot.add(turretMesh);
+
+            // Commander's Cupola & Hatch (cleanly seated on turret roof)
+            const cupola = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.31, 0.22, 16), darkMat);
+            cupola.position.set(-0.42, 0.88, -0.15);
+            cupola.castShadow = true;
+            turretPivot.add(cupola);
+
+            // GUN ELEVATION PIVOT (Elevates Up/Down)
+            const gunPivot = new THREE.Group();
+            gunPivot.position.set(0, 0.42, 1.05);
+            turretPivot.add(gunPivot);
+
+            // Armored Gun Mantlet
+            const mantlet = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.46, 0.45), darkMat);
+            mantlet.castShadow = true;
+            gunPivot.add(mantlet);
+
+            // Main Gun Barrel + Bore Evacuator / Muzzle Brake
+            const barrelGeo = new THREE.CylinderGeometry(0.085, 0.115, spec.barrelLen, 16);
+            barrelGeo.rotateX(Math.PI / 2);
+            const barrel = new THREE.Mesh(barrelGeo, hullMat);
+            barrel.position.set(0, 0, spec.barrelLen * 0.5 + 0.1);
+            barrel.castShadow = true;
+            gunPivot.add(barrel);
+
+            if (spec.id === 'tiger_1' || spec.id === 'sherman_jumbo') {
+                const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.13, 0.38, 16).rotateX(Math.PI / 2), darkMat);
+                muzzle.position.set(0, 0, spec.barrelLen + 0.15);
+                gunPivot.add(muzzle);
+            } else if (spec.id === 'm1_abrams') {
+                const evac = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.55, 16).rotateX(Math.PI / 2), darkMat);
+                evac.position.set(0, 0, spec.barrelLen * 0.48);
+                gunPivot.add(evac);
+            }
+
+            // The Maus carried a 75 mm secondary gun alongside its 128 mm main gun.
+            if (spec.id === 'maus') {
+                const secondary = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 3.0, 12).rotateX(Math.PI / 2), darkMat);
+                secondary.position.set(0.34, -0.10, 1.62);
+                secondary.castShadow = true;
+                gunPivot.add(secondary);
+            }
+
+            // Muzzle tip marker for projectile spawn
+            const muzzleTip = new THREE.Object3D();
+            muzzleTip.position.set(0, 0, spec.barrelLen + 0.35);
+            gunPivot.add(muzzleTip);
+
+            return { root, turretPivot, gunPivot, muzzleTip, hullMesh: mainHull, turretMesh };
+        },
+
+        /**
+         * Builds a high-detail Historical Warship (Battleships, Dreadnought, or USS Enterprise CV-6)
+         */
+        buildWarship(spec) {
+            const root = new THREE.Group();
+            const hullTex = TextureFactory.makeSteelTexture(spec.hullColor, 0.18);
+            const deckTex = TextureFactory.makeWoodDeckTexture(spec.deckColor);
+
+            const hullMat = new THREE.MeshStandardMaterial({ map: hullTex, roughness: 0.58, metalness: 0.4 });
+            const superMat = new THREE.MeshStandardMaterial({ map: TextureFactory.makeSteelTexture('#64748b', 0.12), roughness: 0.55, metalness: 0.35 });
+            const bootMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.65, metalness: 0.25 });
+            const deckMat = new THREE.MeshStandardMaterial({ map: deckTex, roughness: 0.78, metalness: 0.08 });
+            const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7, metalness: 0.5 });
+
+            const L = spec.length;
+            const B = spec.beam;
+
+            // Ship Hull (Tapered bow & stern using multi-section geometry)
+            const hullGroup = new THREE.Group();
+            root.add(hullGroup);
+
+            // Lower Red Anti-Fouling Boot Topping
+            const lowerHull = new THREE.Mesh(new THREE.BoxGeometry(B * 0.94, 1.3, L * 0.82), bootMat);
+            lowerHull.position.y = -0.35;
+            hullGroup.add(lowerHull);
+
+            // Main Armored Hull Belt
+            const mainHull = new THREE.Mesh(new THREE.BoxGeometry(B, 1.85, L * 0.82), hullMat);
+            mainHull.position.y = 1.15;
+            mainHull.castShadow = true;
+            mainHull.receiveShadow = true;
+            hullGroup.add(mainHull);
+
+            // Sharp Clipper Bow Cone/Prism
+            const bowGeo = new THREE.ConeGeometry(B * 0.52, L * 0.24, 4);
+            bowGeo.rotateY(Math.PI / 4);
+            bowGeo.rotateX(Math.PI / 2);
+            bowGeo.scale(1.0, 0.65, 1.0);
+            const bow = new THREE.Mesh(bowGeo, hullMat);
+            bow.position.set(0, 1.25, L * 0.41 + L * 0.11);
+            bow.castShadow = true;
+            hullGroup.add(bow);
+
+            // Cruiser Stern
+            const stern = new THREE.Mesh(new THREE.CylinderGeometry(B * 0.42, B * 0.34, 2.5, 16), hullMat);
+            stern.position.set(0, 0.85, -L * 0.41);
+            hullGroup.add(stern);
+
+            // Weather Deck (cleanly elevated at y = 2.10 so zero Z-fighting with hull)
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(B * 0.95, 0.14, L * 0.84), deckMat);
+            deck.position.y = 2.12;
+            deck.receiveShadow = true;
+            hullGroup.add(deck);
+
+            // Bismarck Historical Baltic Camouflage Stripes (on hull sides)
+            if (spec.id === 'kms_bismarck') {
+                const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.6 });
+                const blackMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+                [-1, 1].forEach(side => {
+                    for (let s = -2; s <= 2; s++) {
+                        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.75, 1.4), s % 2 === 0 ? stripeMat : blackMat);
+                        stripe.position.set(side * (B * 0.5 + 0.04), 1.15, s * 3.8);
+                        stripe.rotation.x = 0.25;
+                        hullGroup.add(stripe);
+                    }
+                });
+            }
+
+            const turrets = [];
+            const aircrafts = [];
+
+            if (spec.type === 'carrier') {
+                // USS ENTERPRISE (CV-6) FLIGHT DECK & ISLAND
+                const flightDeckMat = new THREE.MeshStandardMaterial({
+                    map: TextureFactory.makeWoodDeckTexture('#3a4859'),
+                    roughness: 0.8,
+                    metalness: 0.1
+                });
+                const flightDeck = new THREE.Mesh(new THREE.BoxGeometry(B * 1.22, 0.24, L * 0.96), flightDeckMat);
+                flightDeck.position.set(0, 3.25, 0.4);
+                flightDeck.castShadow = true;
+                flightDeck.receiveShadow = true;
+                hullGroup.add(flightDeck);
+
+                // Centerline Flight Deck Dashed Stripe (elevated by 0.14 above flightDeck center)
+                const lineMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+                for (let z = -L * 0.42; z <= L * 0.42; z += 2.2) {
+                    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 1.1), lineMat);
+                    dash.position.set(0, 3.38, z + 0.4);
+                    hullGroup.add(dash);
+                }
+
+                // Starboard Island Superstructure & Funnel
+                const island = new THREE.Mesh(new THREE.BoxGeometry(1.35, 3.4, 5.8), superMat);
+                island.position.set(B * 0.45, 5.05, 0.5);
+                island.castShadow = true;
+                hullGroup.add(island);
+
+                const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.8, 3.6, 16), superMat);
+                funnel.position.set(B * 0.45, 5.25, -1.2);
+                hullGroup.add(funnel);
+
+                const funnelCap = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.45, 16), darkMat);
+                funnelCap.position.set(B * 0.45, 7.1, -1.2);
+                hullGroup.add(funnelCap);
+
+                // Parked SBD Dauntless Dive Bombers on Deck
+                const planeMat = new THREE.MeshStandardMaterial({ color: 0x3b5978, roughness: 0.45, metalness: 0.4 });
+                for (let p = 0; p < 5; p++) {
+                    const plane = new THREE.Group();
+                    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.08, 1.6, 10).rotateX(Math.PI / 2), planeMat);
+                    const wing = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.05, 0.45), planeMat);
+                    wing.position.z = 0.15;
+                    plane.add(fuse, wing);
+                    plane.position.set(-0.8 + (p % 2) * 1.4, 3.52, -L * 0.34 + p * 2.4);
+                    hullGroup.add(plane);
+                    aircrafts.push(plane);
+                }
+
+                // Dual-purpose 5-inch Gun Turrets along deck edge
+                [-1, 1].forEach(side => {
+                    [6.5, -6.5].forEach(zPos => {
+                        const tPivot = new THREE.Group();
+                        tPivot.position.set(side * (B * 0.55), 2.55, zPos);
+                        const box = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.65, 0.95), superMat);
+                        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.5, 10).rotateX(Math.PI / 2), darkMat);
+                        barrel.position.set(0, 0.1, 0.9);
+                        tPivot.add(box, barrel);
+                        hullGroup.add(tPivot);
+                        turrets.push({ pivot: tPivot, barrel });
+                    });
+                });
+
+            } else {
+                // BATTLESHIP / DREADNOUGHT SUPERSTRUCTURE & MAIN GUN TURRETS
+                const super1 = new THREE.Mesh(new THREE.BoxGeometry(B * 0.56, 2.4, L * 0.36), superMat);
+                super1.position.set(0, 3.35, 0.5);
+                super1.castShadow = true;
+                hullGroup.add(super1);
+
+                // Armored Conning Tower & Bridge
+                const bridge = new THREE.Mesh(new THREE.BoxGeometry(B * 0.42, 2.3, L * 0.14), superMat);
+                bridge.position.set(0, 5.6, L * 0.11);
+                bridge.castShadow = true;
+                hullGroup.add(bridge);
+
+                // Mast & Radar Rangefinder
+                const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.28, 4.2, 12), darkMat);
+                mast.position.set(0, 8.2, L * 0.11);
+                hullGroup.add(mast);
+
+                const radar = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.45, 0.25), darkMat);
+                radar.position.set(0, 9.8, L * 0.11);
+                hullGroup.add(radar);
+
+                // Funnels (1 or 2 depending on class)
+                const funnelPositions = (spec.id === 'uss_iowa' || spec.id === 'hms_dreadnought') ? [1.2, -3.5] : [-1.2];
+                funnelPositions.forEach(fz => {
+                    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.78, 3.2, 16), superMat);
+                    funnel.position.set(0, 5.4, fz);
+                    funnel.rotation.x = -0.08;
+                    funnel.castShadow = true;
+                    hullGroup.add(funnel);
+
+                    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.71, 0.71, 0.4, 16), darkMat);
+                    cap.position.set(0, 7.05, fz - 0.12);
+                    cap.rotation.x = -0.08;
+                    hullGroup.add(cap);
+                });
+
+                // Main Battery Turrets
+                const isTriple = spec.id === 'uss_iowa';
+                const gunCount = isTriple ? 3 : 2;
+                const turretConfigs = spec.id === 'hms_dreadnought'
+                    ? [
+                        { x: 0, y: 2.55, z: L * 0.30, dir: 0 },
+                        { x: -B * 0.34, y: 2.55, z: L * 0.05, dir: 0.4 },
+                        { x: B * 0.34, y: 2.55, z: L * 0.05, dir: -0.4 },
+                        { x: 0, y: 2.55, z: -L * 0.16, dir: Math.PI },
+                        { x: 0, y: 2.55, z: -L * 0.34, dir: Math.PI }
+                    ]
+                    : (isTriple
+                        ? [
+                            { x: 0, y: 2.55, z: L * 0.32, dir: 0 },
+                            { x: 0, y: 3.35, z: L * 0.21, dir: 0 },
+                            { x: 0, y: 2.55, z: -L * 0.29, dir: Math.PI }
+                        ]
+                        : [
+                            { x: 0, y: 2.55, z: L * 0.32, dir: 0 },
+                            { x: 0, y: 3.35, z: L * 0.21, dir: 0 },
+                            { x: 0, y: 3.35, z: -L * 0.20, dir: Math.PI },
+                            { x: 0, y: 2.55, z: -L * 0.32, dir: Math.PI }
+                        ]);
+
+                turretConfigs.forEach(cfg => {
+                    // Barbette
+                    const barbette = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.1, cfg.y - 2.0, 16), superMat);
+                    barbette.position.set(cfg.x, 2.0 + (cfg.y - 2.0) * 0.5, cfg.z);
+                    hullGroup.add(barbette);
+
+                    const tPivot = new THREE.Group();
+                    tPivot.position.set(cfg.x, cfg.y + 0.35, cfg.z);
+                    tPivot.rotation.y = cfg.dir;
+
+                    const tHouse = new THREE.Mesh(new THREE.BoxGeometry(isTriple ? 2.1 : 1.75, 0.78, 2.35), superMat);
+                    tHouse.castShadow = true;
+                    tPivot.add(tHouse);
+
+                    const barrelGroup = new THREE.Group();
+                    barrelGroup.position.set(0, 0.08, 1.15);
+                    tPivot.add(barrelGroup);
+
+                    for (let g = 0; g < gunCount; g++) {
+                        const xOff = (g - (gunCount - 1) / 2) * 0.52;
+                        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 3.3, 12).rotateX(Math.PI / 2), darkMat);
+                        barrel.position.set(xOff, 0, 1.55);
+                        barrel.castShadow = true;
+                        barrelGroup.add(barrel);
+                    }
+
+                    hullGroup.add(tPivot);
+                    turrets.push({ pivot: tPivot, barrel: barrelGroup, baseDir: cfg.dir });
+                });
+            }
+
+            return { root, hullGroup, turrets, aircrafts };
+        },
+
+        /**
+         * Builds a high-detail Historical Ocean Liner (Titanic, Olympic, Britannic, SS United States)
+         */
+        buildOceanLiner(spec) {
+            const root = new THREE.Group();
+            const hullTex = TextureFactory.makeSteelTexture(spec.hullColor, 0.06);
+            const deckTex = TextureFactory.makeWoodDeckTexture('#b89768');
+
+            const hullMat = new THREE.MeshStandardMaterial({ map: hullTex, roughness: 0.45, metalness: 0.3 });
+            const bootMat = new THREE.MeshStandardMaterial({ color: 0x8b1e1e, roughness: 0.55, metalness: 0.2 });
+            const superMat = new THREE.MeshStandardMaterial({ color: spec.superColor, roughness: 0.4, metalness: 0.15 });
+            const deckMat = new THREE.MeshStandardMaterial({ map: deckTex, roughness: 0.72, metalness: 0.05 });
+            const goldMat = new THREE.MeshStandardMaterial({ color: spec.hospitalShip ? 0x16834b : 0xeab308, roughness: 0.35, metalness: 0.7 });
+            const crossMat = new THREE.MeshStandardMaterial({ color: 0xb51f2b, roughness: 0.5, metalness: 0.05 });
+            const funnelMat = new THREE.MeshStandardMaterial({ color: spec.funnelColor, roughness: 0.48, metalness: 0.25 });
+            const funnelTopMat = new THREE.MeshStandardMaterial({ color: spec.funnelTop, roughness: 0.55, metalness: 0.3 });
+
+            const L = spec.length;
+            const B = spec.beam || 4.6;
+
+            // Red Boot-Topping
+            const lowerHull = new THREE.Mesh(new THREE.BoxGeometry(B * 0.94, 1.1, L * 0.84), bootMat);
+            lowerHull.position.y = -0.25;
+            root.add(lowerHull);
+
+            // Sleek Black Hull
+            const mainHull = new THREE.Mesh(new THREE.BoxGeometry(B, 2.2, L * 0.84), hullMat);
+            mainHull.position.y = 1.35;
+            mainHull.castShadow = true;
+            mainHull.receiveShadow = true;
+            root.add(mainHull);
+
+            // Raked, pointed bow: a continuous tapered hull wedge (bow faces +Z).
+            // This replaces the oversized rotated cone that made the bow look bulbous.
+            const bowGeo = new THREE.BufferGeometry();
+            const zBack = L * 0.34;
+            const zTip = L * 0.56;
+            const yTop = 2.42;
+            const yBottom = 0.25;
+            const halfTop = B * 0.50;
+            const halfBottom = B * 0.43;
+            const vertices = [
+                -halfTop, yTop, zBack,   halfTop, yTop, zBack,   0, yTop, zTip,
+                -halfBottom, yBottom, zBack, halfBottom, yBottom, zBack, 0, yBottom, zTip
+            ];
+            bowGeo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+            bowGeo.setIndex([
+                0, 1, 2,  3, 5, 4,
+                0, 3, 4,  0, 4, 1,
+                1, 4, 5,  1, 5, 2,
+                2, 5, 3,  2, 3, 0
+            ]);
+            bowGeo.computeVertexNormals();
+            const bow = new THREE.Mesh(bowGeo, hullMat);
+            bow.castShadow = true;
+            bow.receiveShadow = true;
+            root.add(bow);
+
+            // Counter / Cruiser Stern
+            const stern = new THREE.Mesh(new THREE.CylinderGeometry(B * 0.45, B * 0.32, 2.6, 18), hullMat);
+            stern.position.set(0, 1.1, -L * 0.42);
+            root.add(stern);
+
+            // Repeated dark portholes along both sides of the passenger hull.
+            const portholeMat = new THREE.MeshStandardMaterial({ color: 0x172c3b, roughness: 0.3, metalness: 0.35 });
+            [-1, 1].forEach(side => {
+                for (let i = 0; i < 25; i++) {
+                    const z = -L * 0.36 + i * (L * 0.72 / 24);
+                    const porthole = new THREE.Mesh(new THREE.CircleGeometry(0.075, 10), portholeMat);
+                    porthole.position.set(side * (B * 0.5 + 0.012), 1.72, z);
+                    porthole.rotation.y = side * Math.PI / 2;
+                    root.add(porthole);
+                }
+            });
+
+            // Gold Sheer Stripe along Hull Sides (offset outward by 0.03 to eliminate Z-fighting)
+            [-1, 1].forEach(side => {
+                const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.05, spec.hospitalShip ? 0.34 : 0.14, L * 0.84), goldMat);
+                stripe.position.set(side * (B * 0.5 + 0.025), spec.hospitalShip ? 1.48 : 2.15, 0);
+                root.add(stripe);
+            });
+
+            // Britannic's hospital-ship identification: three red crosses on each side.
+            if (spec.hospitalShip) {
+                [-1, 1].forEach(side => {
+                    [-L * 0.27, 0, L * 0.27].forEach(z => {
+                        const x = side * (B * 0.5 + 0.065);
+                        const vertical = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.78, 0.30), crossMat);
+                        vertical.position.set(x, 1.48, z);
+                        root.add(vertical);
+                        const horizontal = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.25, 0.92), crossMat);
+                        horizontal.position.set(x, 1.48, z);
+                        root.add(horizontal);
+                    });
+                });
+            }
+
+            // Olympic alone carries her later-WWI dazzle camouflage (1917-18).
+            if (spec.warDazzle) {
+                const dazzlePalette = [0x202a35, 0x87939b, 0xc2c5bf, 0x4d6576, 0x6d7474, 0x9a8d79];
+                [-1, 1].forEach(side => {
+                    const sideX = side * (B * 0.5 + 0.075);
+                    for (let i = 0; i < 18; i++) {
+                        const z = -L * 0.39 + i * (L * 0.78 / 17);
+                        const h = 0.55 + (i % 4) * 0.23;
+                        const len = 1.15 + (i % 5) * 0.72;
+                        const panel = new THREE.Mesh(
+                            new THREE.BoxGeometry(0.055, h, len),
+                            new THREE.MeshStandardMaterial({ color: dazzlePalette[(i * 5 + (side > 0 ? 2 : 0)) % dazzlePalette.length], roughness: 0.78, metalness: 0.08 })
+                        );
+                        panel.position.set(sideX, 1.35 + ((i % 3) * 0.62), z);
+                        panel.rotation.y = side * ((i % 2 ? 1 : -1) * (0.16 + (i % 4) * 0.07));
+                        root.add(panel);
+                    }
+                });
+            }
+
+            // Forecastle & Poop Decks
+            const fDeck = new THREE.Mesh(new THREE.BoxGeometry(B * 0.94, 0.16, L * 0.85), deckMat);
+            fDeck.position.y = 2.52;
+            root.add(fDeck);
+
+            // Multi-Tier White Superstructure
+            const tier1 = new THREE.Mesh(new THREE.BoxGeometry(B * 0.86, 1.25, L * 0.62), superMat);
+            tier1.position.set(0, 3.22, -0.3);
+            tier1.castShadow = true;
+            root.add(tier1);
+
+            const tier2 = new THREE.Mesh(new THREE.BoxGeometry(B * 0.78, 1.05, L * 0.56), superMat);
+            tier2.position.set(0, 4.37, -0.3);
+            tier2.castShadow = true;
+            root.add(tier2);
+
+            // Fine promenade-deck railings: low posts and continuous handrails.
+            const railMat = new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: 0.4, metalness: 0.55 });
+            [-1, 1].forEach(side => {
+                const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, L * 0.55, 6), railMat);
+                rail.rotation.x = Math.PI / 2;
+                rail.position.set(side * (B * 0.41), 3.92, -0.3);
+                root.add(rail);
+                for (let post = 0; post <= 18; post++) {
+                    const stanchion = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.48, 6), railMat);
+                    stanchion.position.set(side * (B * 0.41), 3.68, -L * 0.275 + post * (L * 0.55 / 18));
+                    root.add(stanchion);
+                }
+            });
+
+            // Boat Deck Planking
+            const boatDeck = new THREE.Mesh(new THREE.BoxGeometry(B * 0.80, 0.12, L * 0.56), deckMat);
+            boatDeck.position.set(0, 4.95, -0.3);
+            root.add(boatDeck);
+
+            // Navigating Bridge & Wheelhouse
+            const bridge = new THREE.Mesh(new THREE.BoxGeometry(B * 0.96, 0.75, 1.4), superMat);
+            bridge.position.set(0, 5.25, L * 0.23);
+            root.add(bridge);
+
+            // Lifeboats along Boat Deck (and Gantry Davits on Britannic)
+            const boatGeo = new THREE.CylinderGeometry(0.18, 0.14, 1.25, 10).rotateX(Math.PI / 2);
+            [-1, 1].forEach(side => {
+                for (let b = 0; b < 7; b++) {
+                    const zPos = -L * 0.24 + b * (L * 0.075);
+                    const boat = new THREE.Mesh(boatGeo, superMat);
+                    boat.position.set(side * (B * 0.42), 5.22, zPos);
+                    root.add(boat);
+                }
+            });
+
+            // Funnels
+            if (spec.funnelCount === 4) {
+                const zOffsets = [L * 0.16, L * 0.04, -L * 0.08, -L * 0.20];
+                zOffsets.forEach(fz => {
+                    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.68, 3.4, 20), funnelMat);
+                    funnel.scale.set(0.82, 1, 1.22);
+                    funnel.position.set(0, 6.65, fz);
+                    funnel.rotation.x = -0.14;
+                    funnel.castShadow = true;
+                    root.add(funnel);
+
+                    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.75, 20), funnelTopMat);
+                    cap.scale.set(0.82, 1, 1.22);
+                    cap.position.set(0, 8.45, fz - 0.25);
+                    cap.rotation.x = -0.14;
+                    root.add(cap);
+                });
+            } else {
+                // SS United States 2 Giant Winged Red-White-Blue Funnels
+                const whiteBandMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+                [L * 0.10, -L * 0.09].forEach(fz => {
+                    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.96, 4.1, 22), funnelMat);
+                    funnel.scale.set(0.76, 1, 1.48);
+                    funnel.position.set(0, 6.95, fz);
+                    funnel.rotation.x = -0.18;
+                    funnel.castShadow = true;
+                    root.add(funnel);
+
+                    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.88, 0.45, 22), whiteBandMat);
+                    band.scale.set(0.76, 1, 1.48);
+                    band.position.set(0, 8.35, fz - 0.25);
+                    band.rotation.x = -0.18;
+                    root.add(band);
+
+                    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.83, 0.85, 0.65, 22), funnelTopMat);
+                    cap.scale.set(0.76, 1, 1.48);
+                    cap.position.set(0, 8.85, fz - 0.35);
+                    cap.rotation.x = -0.18;
+                    root.add(cap);
+                });
+            }
+
+            // Fore & Main Masts with Rigging Stays
+            [L * 0.35, -L * 0.33].forEach(mz => {
+                const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 7.2, 10), deckMat);
+                mast.position.set(0, 6.0, mz);
+                root.add(mast);
+            });
+
+            return { root };
+        }
+    };
+
+    // ----------------------------------------------------------------------------
+    // 4. MAIN 3D SIMULATION ENGINE & GAMEPLAY CONTROLLER
+    // ----------------------------------------------------------------------------
+    const GameApp = {
+        state: 'menu', // 'menu' | 'playing' | 'outcome'
+        selectedMode: 'tank',
+        selectedVehicleId: 't34_85',
+        cameraMode: 0, // 0: Chase, 1: Gunner/Bridge, 2: High Tactical
+
+        scene: null,
+        camera: null,
+        renderer: null,
+        clock: new THREE.Clock(),
+        keys: {},
+        touchDrive: { x: 0, y: 0 },
+
+        // Active world entities
+        worldGroup: null,
+        waterMesh: null,
+        player: null,
+        enemies: [],
+        projectiles: [],
+        aircraftStrikes: [],
+        particles: [],
+        obstacles: [],
+        oceanLiners: [],
+        raceDistance: 2400, // 2400 world units = 3,150 Nautical Miles (NY to England)
+
+        init() {
+            const canvas = document.getElementById('game-canvas');
+            canvas.style.touchAction = 'none';
+            let cameraSwipePointer = null;
+            let cameraSwipeX = 0;
+            canvas.addEventListener('pointerdown', (event) => {
+                if (this.state !== 'playing' || !(this.selectedMode === 'liner' || this.player?.explorationOnly) || event.pointerType !== 'touch') return;
+                cameraSwipePointer = event.pointerId;
+                cameraSwipeX = event.clientX;
+                canvas.setPointerCapture?.(event.pointerId);
+            });
+            canvas.addEventListener('pointermove', (event) => {
+                if (cameraSwipePointer !== event.pointerId || this.state !== 'playing' || !(this.selectedMode === 'liner' || this.player?.explorationOnly)) return;
+                const deltaX = event.clientX - cameraSwipeX;
+                cameraSwipeX = event.clientX;
+                this.cameraYawOffset -= deltaX * 0.008;
+            });
+            const endCameraSwipe = (event) => {
+                if (cameraSwipePointer === event.pointerId) cameraSwipePointer = null;
+            };
+            canvas.addEventListener('pointerup', endCameraSwipe);
+            canvas.addEventListener('pointercancel', endCameraSwipe);
+            this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+            this.renderer.setSize(window.innerWidth, window.innerHeight);
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            this.renderer.shadowMap.enabled = true;
+            this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            this.renderer.toneMappingExposure = 1.08;
+
+            this.scene = new THREE.Scene();
+            this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, 3200);
+
+            window.addEventListener('resize', () => this.onResize());
+            window.addEventListener('keydown', (e) => this.onKeyDown(e));
+            window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+            const joystick = document.getElementById('mobile-joystick');
+            const knob = document.getElementById('joystick-knob');
+            const updateStick = (event) => {
+                const rect = joystick.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+                const maxR = rect.width * 0.34;
+                let dx = event.clientX - cx, dy = event.clientY - cy;
+                const len = Math.hypot(dx, dy);
+                if (len > maxR) { dx *= maxR / len; dy *= maxR / len; }
+                this.touchDrive.x = dx / maxR;
+                this.touchDrive.y = -dy / maxR;
+                knob.style.left = `calc(50% + ${dx}px)`;
+                knob.style.top = `calc(50% + ${dy}px)`;
+            };
+            const resetStick = () => {
+                this.touchDrive.x = 0; this.touchDrive.y = 0;
+                knob.style.left = '50%'; knob.style.top = '50%';
+            };
+            joystick.addEventListener('pointerdown', e => { e.preventDefault(); joystick.setPointerCapture(e.pointerId); updateStick(e); });
+            joystick.addEventListener('pointermove', e => { if (e.buttons || e.pressure) updateStick(e); });
+            ['pointerup','pointercancel','lostpointercapture'].forEach(type => joystick.addEventListener(type, resetStick));
+            document.querySelectorAll('#mobile-liner-movement .mobile-key').forEach(button => {
+                const code = button.dataset.code;
+                const release = e => { e.preventDefault(); this.keys[code] = false; };
+                button.addEventListener('pointerdown', e => { e.preventDefault(); this.keys[code] = true; button.setPointerCapture(e.pointerId); });
+                button.addEventListener('pointerup', release); button.addEventListener('pointercancel', release); button.addEventListener('lostpointercapture', release);
+            });
+            document.getElementById('mobile-liner-camera').addEventListener('pointerdown', e => { e.preventDefault(); if (this.state === 'playing') this.cycleCamera(); });
+            document.getElementById('mobile-fire').addEventListener('pointerdown', (event) => {
+                event.preventDefault();
+                if (this.state !== 'playing') return;
+                if (this.selectedMode === 'liner' || this.player?.explorationOnly) this.cycleCamera();
+                else this.handlePrimaryAction();
+            });
+            const gameCanvas = document.getElementById('game-canvas');
+            let aimGesture = null;
+            gameCanvas.addEventListener('pointerdown', e => {
+                if (this.state !== 'playing' || this.selectedMode === 'liner' || this.player?.explorationOnly || e.pointerType !== 'touch' || e.clientX < window.innerWidth * 0.42) return;
+                aimGesture = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, start: performance.now(), moved: 0 };
+                gameCanvas.setPointerCapture?.(e.pointerId);
+            });
+            gameCanvas.addEventListener('pointermove', e => {
+                if (!aimGesture || e.pointerId !== aimGesture.id) return;
+                const dx = e.clientX - aimGesture.lastX, dy = e.clientY - aimGesture.lastY;
+                aimGesture.moved += Math.hypot(dx, dy);
+                const scale = Math.max(0.003, Math.min(0.012, 0.008 * (window.innerWidth / 900)));
+                if (this.player && this.player.alive) {
+                    if (this.selectedMode === 'tank') {
+                        this.player.turretYaw -= dx * scale;
+                        this.player.gunPitch = Math.max(-0.08, Math.min(0.38, this.player.gunPitch - dy * scale * 0.65));
+                        this.player.turretPivot.rotation.y = this.player.turretYaw;
+                        this.player.gunPivot.rotation.x = -this.player.gunPitch;
+                    } else if (this.selectedMode === 'warship') {
+                        this.player.turretTrain -= dx * scale * 0.65;
+                        this.player.gunRange = Math.max(90, Math.min(420, this.player.gunRange - dy * 0.9));
+                        this.player.turrets.forEach(t => { t.pivot.rotation.y = this.player.turretTrain; });
+                    }
+                }
+                aimGesture.lastX = e.clientX; aimGesture.lastY = e.clientY;
+            });
+            const finishAim = e => {
+                if (!aimGesture || e.pointerId !== aimGesture.id) return;
+                const elapsed = performance.now() - aimGesture.start;
+                const moved = aimGesture.moved;
+                if (elapsed < 260 && moved > 32 && this.state === 'playing') this.handlePrimaryAction();
+                aimGesture = null;
+            };
+            gameCanvas.addEventListener('pointerup', finishAim);
+            gameCanvas.addEventListener('pointercancel', () => { aimGesture = null; });
+
+            this.selectMode('tank');
+            this.buildMenuShowcase();
+            this.animate();
+        },
+
+        onResize() {
+            this.camera.aspect = window.innerWidth / window.innerHeight;
+            // A slightly wider field of view in landscape keeps large vehicles comfortably framed.
+            this.camera.fov = window.innerWidth > window.innerHeight ? 62 : 58;
+            this.camera.updateProjectionMatrix();
+            this.renderer.setSize(window.innerWidth, window.innerHeight);
+        },
+
+        onKeyDown(e) {
+            this.keys[e.code] = true;
+            if (e.code === 'Escape' && this.state !== 'menu') {
+                this.returnToMenu();
+            }
+            if (e.code === 'KeyC' && this.state === 'playing') {
+                this.cycleCamera();
+            }
+            if (e.code === 'Space' && this.state === 'playing' && !this.player?.explorationOnly) {
+                e.preventDefault();
+                this.handlePrimaryAction();
+            }
+        },
+
+        cycleCamera() {
+            this.cameraMode = (this.cameraMode + 1) % 3;
+            const names = ['CHASE [C]', 'GUNNER / DECK [C]', 'TACTICAL [C]'];
+            document.getElementById('btn-camera-toggle').textContent = `CAM: ${names[this.cameraMode]}`;
+        },
+
+        // ------------------------------------------------------------------------
+        // MENU & VEHICLE SELECTION UI
+        // ------------------------------------------------------------------------
+        selectMode(mode) {
+            this.selectedMode = mode;
+            this.touchDrive.x = 0; this.touchDrive.y = 0;
+            document.getElementById('mobile-fire').textContent = 'FIRE';
+            document.getElementById('mobile-controls').classList.toggle('hidden', this.state !== 'playing' || mode === 'liner');
+            document.getElementById('mobile-liner-controls').classList.toggle('hidden', this.state !== 'playing' || mode !== 'liner');
+            document.getElementById('mobile-aim-hint').classList.toggle('hidden', this.state !== 'playing' || mode === 'liner');
+            ['tank', 'warship', 'liner'].forEach(m => {
+                const el = document.getElementById(`mode-card-${m}`);
+                el.classList.toggle('card-active', m === mode);
+            });
+
+            const headings = {
+                tank: '2. Select Historical Tank',
+                warship: '2. Select Historic Warship',
+                liner: '2. Select Transatlantic Ocean Liner'
+            };
+            const hints = {
+                tank: 'Joystick: Drive | Swipe: Aim | Quick Flick: Fire',
+                warship: 'Joystick: Helm & Throttle | Swipe: Aim | Quick Flick: Fire',
+                liner: 'W/S: Engine Telegraph | A/D: Rudder | Swipe: Look Around'
+            };
+            document.getElementById('roster-heading').textContent = headings[mode];
+
+            const list = GAME_DATA[mode];
+            const selected = list.find(v => v.id === this.selectedVehicleId) || list[0];
+            document.getElementById('controls-hint').textContent = selected.explorationOnly
+                ? 'FREE ROAM: W/S move | A/D steer | C camera | No combat'
+                : hints[mode];
+            this.selectedVehicleId = list[0].id;
+            this.renderVehicleCards();
+            if (this.state === 'menu') this.buildMenuShowcase();
+        },
+
+        renderVehicleCards() {
+            const grid = document.getElementById('vehicle-grid');
+            const list = GAME_DATA[this.selectedMode];
+            grid.innerHTML = '';
+
+            list.forEach(item => {
+                const isSelected = item.id === this.selectedVehicleId;
+                const card = document.createElement('button');
+                card.className = `p-3.5 rounded-xl border text-left transition cursor-pointer ${
+                    isSelected
+                        ? 'bg-slate-800/95 border-amber-400 shadow-lg'
+                        : 'bg-slate-900/65 border-slate-700/70 hover:border-slate-500'
+                }`;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-sm text-white">${item.name}</span>
+                        <span class="text-[10px] font-mono-tech text-amber-300">${item.nation}</span>
+                    </div>
+                    <p class="text-xs text-slate-300 mt-1 line-clamp-2">${item.desc}</p>
+                    <div class="text-[11px] font-mono-tech text-slate-400 mt-2">${item.stats}</div>
+                `;
+                card.onclick = () => {
+                    this.selectedVehicleId = item.id;
+                    this.renderVehicleCards();
+                    document.getElementById('controls-hint').textContent = item.explorationOnly
+                        ? 'FREE ROAM: W/S move | A/D steer | C camera | No combat'
+                        : (this.selectedMode === 'liner'
+                            ? 'W/S: Engine Telegraph | A/D: Rudder | Swipe: Look Around'
+                            : this.selectedMode === 'tank'
+                                ? 'Joystick: Drive | Swipe: Aim | Quick Flick: Fire'
+                                : 'Joystick: Helm & Throttle | Swipe: Aim | Quick Flick: Fire');
+                    if (this.state === 'menu') this.buildMenuShowcase();
+                };
+                grid.appendChild(card);
+            });
+
+            const current = list.find(v => v.id === this.selectedVehicleId);
+            document.getElementById('summary-name').textContent = current.name;
+            document.getElementById('summary-desc').textContent = `${current.nation} • ${current.stats}`;
+        },
+
+        clearWorld() {
+            if (this.worldGroup) {
+                this.scene.remove(this.worldGroup);
+            }
+            this.worldGroup = new THREE.Group();
+            this.scene.add(this.worldGroup);
+            this.enemies = [];
+            this.projectiles = [];
+            this.aircraftStrikes = [];
+            this.particles = [];
+            this.obstacles = [];
+            this.oceanLiners = [];
+            this.waterMesh = null;
+        },
+
+        setupLighting(skyColor, fogColor, fogDensity) {
+            this.scene.background = new THREE.Color(skyColor);
+            this.scene.fog = new THREE.FogExp2(fogColor, fogDensity);
+
+            const hemi = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.85);
+            this.worldGroup.add(hemi);
+
+            const sun = new THREE.DirectionalLight(0xfff7ed, 1.45);
+            sun.position.set(90, 140, 80);
+            sun.castShadow = true;
+            sun.shadow.mapSize.width = 2048;
+            sun.shadow.mapSize.height = 2048;
+            sun.shadow.camera.near = 10;
+            sun.shadow.camera.far = 450;
+            const d = 110;
+            sun.shadow.camera.left = -d;
+            sun.shadow.camera.right = d;
+            sun.shadow.camera.top = d;
+            sun.shadow.camera.bottom = -d;
+            sun.shadow.bias = -0.0005;
+            this.worldGroup.add(sun);
+        },
+
+        buildMenuShowcase() {
+            this.clearWorld();
+            const spec = GAME_DATA[this.selectedMode].find(v => v.id === this.selectedVehicleId);
+
+            if (this.selectedMode === 'tank') {
+                this.setupLighting(0x87a9c4, 0x87a9c4, 0.003);
+                const ground = new THREE.Mesh(
+                    new THREE.PlaneGeometry(400, 400),
+                    new THREE.MeshStandardMaterial({ map: TextureFactory.makeTerrainTexture(), roughness: 0.9 })
+                );
+                ground.rotation.x = -Math.PI / 2;
+                ground.receiveShadow = true;
+                this.worldGroup.add(ground);
+
+                const built = ModelBuilder.buildTank(spec);
+                this.worldGroup.add(built.root);
+                this.showcaseObj = built.root;
+                const tankBounds = new THREE.Box3().setFromObject(built.root);
+                const tankSphere = tankBounds.getBoundingSphere(new THREE.Sphere());
+                const showcaseDistance = Math.max(8, tankSphere.radius * 2.35);
+                this.camera.position.set(showcaseDistance * 0.82, showcaseDistance * 0.48, showcaseDistance);
+                this.camera.lookAt(0, tankSphere.center.y, 0);
+            } else {
+                this.setupLighting(0x7ca7cc, 0x8fb5d6, 0.0022);
+                const water = new THREE.Mesh(
+                    new THREE.PlaneGeometry(1200, 1200),
+                    new THREE.MeshStandardMaterial({
+                        color: 0x0c3b5e,
+                        normalMap: TextureFactory.makeWaterNormalMap(),
+                        roughness: 0.25,
+                        metalness: 0.65
+                    })
+                );
+                water.rotation.x = -Math.PI / 2;
+                this.worldGroup.add(water);
+
+                const built = this.selectedMode === 'warship'
+                    ? ModelBuilder.buildWarship(spec)
+                    : ModelBuilder.buildOceanLiner(spec);
+                this.worldGroup.add(built.root);
+                this.showcaseObj = built.root;
+                this.camera.position.set(22, 11, 28);
+                this.camera.lookAt(0, 3, 0);
+            }
+        },
+
+        returnToMenu() {
+            this.state = 'menu';
+            document.getElementById('main-menu').classList.remove('hidden');
+            document.getElementById('game-hud').classList.add('hidden');
+            document.getElementById('mobile-controls').classList.add('hidden');
+            document.getElementById('mobile-liner-controls').classList.add('hidden');
+            document.getElementById('mobile-aim-hint').classList.add('hidden');
+            document.getElementById('outcome-modal').classList.add('hidden');
+            document.getElementById('btn-main-menu').classList.add('hidden');
+            document.getElementById('btn-camera-toggle').classList.add('hidden');
+            this.buildMenuShowcase();
+        },
+
+        // ------------------------------------------------------------------------
+        // LAUNCH SELECTED GAMEPLAY MODE
+        // ------------------------------------------------------------------------
+        startSelectedMode() {
+            this.state = 'playing';
+            this.cameraMode = 0;
+            document.getElementById('main-menu').classList.add('hidden');
+            document.getElementById('outcome-modal').classList.add('hidden');
+            document.getElementById('game-hud').classList.remove('hidden');
+            const selectedSpec = GAME_DATA[this.selectedMode].find(v => v.id === this.selectedVehicleId);
+            const explorationOnly = !!selectedSpec?.explorationOnly;
+            document.getElementById('mobile-controls').classList.toggle('hidden', this.selectedMode === 'liner' || explorationOnly);
+            document.getElementById('mobile-liner-controls').classList.toggle('hidden', this.selectedMode !== 'liner' && !explorationOnly);
+            document.getElementById('mobile-aim-hint').classList.toggle('hidden', this.selectedMode === 'liner' || explorationOnly);
+            document.getElementById('mobile-liner-camera').textContent = 'CAMERA';
+            document.getElementById('enemy-hp-panel').classList.toggle('hidden', explorationOnly || this.selectedMode === 'liner');
+            document.getElementById('hud-hp-label').closest('.absolute').classList.toggle('hidden', explorationOnly);
+            document.getElementById('radar-container').parentElement.classList.toggle('hidden', explorationOnly || this.selectedMode === 'liner');
+            document.getElementById('btn-main-menu').classList.remove('hidden');
+            document.getElementById('btn-camera-toggle').classList.remove('hidden');
+            document.getElementById('btn-camera-toggle').textContent = 'CAM: CHASE [C]';
+
+            this.clearWorld();
+
+            if (selectedSpec?.explorationOnly) this.initExplorationMode(selectedSpec);
+            else if (this.selectedMode === 'tank') this.initTankMode();
+            else if (this.selectedMode === 'warship') this.initWarshipMode();
+            else if (this.selectedMode === 'liner') this.initLinerMode();
+        },
+
+        // ========================================================================
+        // HISTORICAL FREE ROAM — Carpathia, Prinz Eugen, and KV-2
+        // Non-combat vehicle exploration: driving/sailing, steering, and cameras.
+        // ========================================================================
+        initExplorationMode(spec) {
+            const isTank = this.selectedMode === 'tank';
+            this.setupLighting(isTank ? 0x93b5cf : 0x7ca7cc, isTank ? 0x9bb8cf : 0x8fb5d6, isTank ? 0.0025 : 0.0022);
+
+            if (isTank) {
+                const ground = new THREE.Mesh(
+                    new THREE.PlaneGeometry(900, 900, 32, 32),
+                    new THREE.MeshStandardMaterial({ map: TextureFactory.makeTerrainTexture(), roughness: 0.92 })
+                );
+                ground.rotation.x = -Math.PI / 2;
+                ground.receiveShadow = true;
+                this.worldGroup.add(ground);
+            } else {
+                const water = new THREE.Mesh(
+                    new THREE.PlaneGeometry(1400, 1400),
+                    new THREE.MeshStandardMaterial({ color: 0x0c3b5e, normalMap: TextureFactory.makeWaterNormalMap(), roughness: 0.28, metalness: 0.58 })
+                );
+                water.rotation.x = -Math.PI / 2;
+                this.worldGroup.add(water);
+            }
+
+            const built = isTank
+                ? ModelBuilder.buildTank(spec)
+                : (this.selectedMode === 'warship' ? ModelBuilder.buildWarship(spec) : ModelBuilder.buildOceanLiner(spec));
+            this.worldGroup.add(built.root);
+            this.player = {
+                spec, mesh: built.root, x: 0, z: 0, heading: 0, speed: 0,
+                explorationOnly: true, maxSpeed: spec.maxSpeed || 8,
+                turnSpeed: spec.turnSpeed || 0.4, isTank
+            };
+
+            document.getElementById('hud-mode-label').textContent = 'HISTORICAL FREE ROAM';
+            document.getElementById('hud-vessel-name').textContent = spec.name;
+            document.getElementById('hud-stat1-label').textContent = 'MODE';
+            document.getElementById('hud-stat1-val').textContent = 'EXPLORATION';
+            document.getElementById('hud-stat2-label').textContent = 'SPEED / HEADING';
+            document.getElementById('hud-stat2-val').textContent = '0 | 000°';
+            document.getElementById('hud-throttle').textContent = 'W/S: MOVE';
+            document.getElementById('hud-turret').textContent = 'A/D: STEER';
+            document.getElementById('combat-reticle').classList.add('hidden');
+            document.getElementById('event-banner').classList.add('hidden');
+            document.getElementById('liner-standings').classList.add('hidden');
+            document.getElementById('btn-camera-toggle').textContent = 'CAM: CHASE [C]';
+            this.camera.position.set(0, isTank ? 12 : 18, isTank ? -28 : -42);
+            this.camera.lookAt(0, isTank ? 2 : 4, 0);
+        },
+
+        updateExplorationMode(dt, elapsed) {
+            const p = this.player;
+            if (!p) return;
+            const forward = (this.keys['KeyW'] ? 1 : 0) - (this.keys['KeyS'] ? 1 : 0) + this.touchDrive.y;
+            const steer = (this.keys['KeyA'] ? 1 : 0) - (this.keys['KeyD'] ? 1 : 0) - this.touchDrive.x * 0.7;
+            const input = Math.max(-1, Math.min(1, forward));
+            const targetSpeed = input * p.maxSpeed;
+            p.speed += (targetSpeed - p.speed) * Math.min(1, dt * 1.25);
+            if (Math.abs(p.speed) > 0.08) p.heading += steer * p.turnSpeed * dt * Math.sign(p.speed);
+            p.x += Math.sin(p.heading) * p.speed * dt;
+            p.z += Math.cos(p.heading) * p.speed * dt;
+
+            const bob = p.isTank ? 0 : Math.sin(elapsed * 1.35 + p.z * 0.02) * 0.22;
+            p.mesh.position.set(p.x, bob, p.z);
+            p.mesh.rotation.y = p.heading;
+            if (p.isTank) p.mesh.rotation.z = Math.sin(elapsed * 5) * Math.min(0.012, Math.abs(p.speed) * 0.0007);
+
+            const distance = this.cameraMode === 2 ? 58 : this.cameraMode === 1 ? 13 : (p.isTank ? 25 : 42);
+            const height = this.cameraMode === 2 ? 30 : this.cameraMode === 1 ? (p.isTank ? 7 : 9) : (p.isTank ? 11 : 16);
+            const target = new THREE.Vector3(
+                p.x - Math.sin(p.heading) * distance,
+                height,
+                p.z - Math.cos(p.heading) * distance
+            );
+            this.camera.position.lerp(target, 0.09);
+            this.camera.lookAt(p.x + Math.sin(p.heading) * 7, p.isTank ? 2 : 4, p.z + Math.cos(p.heading) * 7);
+
+            const heading = ((p.heading * 180 / Math.PI) % 360 + 360) % 360;
+            const unit = p.isTank ? 'km/h' : 'kn';
+            document.getElementById('hud-stat2-val').textContent = `${Math.abs(p.speed * (p.isTank ? 2.2 : 1.0)).toFixed(1)} ${unit} | ${heading.toFixed(0).padStart(3, '0')}°`;
+            document.getElementById('hud-throttle').textContent = input > 0.05 ? 'ENGINE: AHEAD' : input < -0.05 ? 'ENGINE: ASTERN' : 'ENGINE: IDLE';
+            document.getElementById('hud-turret').textContent = steer > 0.05 ? 'HELM: PORT' : steer < -0.05 ? 'HELM: STARBOARD' : 'HELM: MIDSHIPS';
+        },
+
+        // ========================================================================
+        // MODE 1: TANK PLAY (ARMORED GROUND COMBAT)
+        // ========================================================================
+        getTerrainHeight(x, z) {
+            // Smooth rolling battlefield hills (kept gentle near spawn)
+            const distFromCenter = Math.hypot(x, z);
+            const blend = Math.min(1, Math.max(0, (distFromCenter - 18) / 35));
+            const h = (Math.sin(x * 0.032) * Math.cos(z * 0.032) * 3.8 + Math.sin(x * 0.07 + z * 0.05) * 1.4) * blend;
+            return h;
+        },
+
+        initTankMode() {
+            this.setupLighting(0x93b5cf, 0x9bb8cf, 0.0025);
+
+            // Displaced High-Poly Terrain Mesh
+            const geo = new THREE.PlaneGeometry(750, 750, 128, 128);
+            geo.rotateX(-Math.PI / 2);
+            const pos = geo.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                const vx = pos.getX(i);
+                const vz = pos.getZ(i);
+                pos.setY(i, this.getTerrainHeight(vx, vz));
+            }
+            geo.computeVertexNormals();
+            const terrain = new THREE.Mesh(
+                geo,
+                new THREE.MeshStandardMaterial({ map: TextureFactory.makeTerrainTexture(), roughness: 0.92, metalness: 0.05 })
+            );
+            terrain.receiveShadow = true;
+            this.worldGroup.add(terrain);
+
+            // Traversable city battlefield: broad streets, sidewalks, varied low-rise buildings.
+            const roadMat = new THREE.MeshStandardMaterial({ color: 0x30363b, roughness: 0.96 });
+            const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x777b7d, roughness: 0.9 });
+            const lineMat = new THREE.MeshStandardMaterial({ color: 0xd7c99b, roughness: 0.8 });
+            const buildingMats = [0x77736b, 0x8a8174, 0x68747a, 0x9a9080, 0x666b68].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.92 }));
+            // 5 x 5 city blocks; 18-unit streets remain open between 28-unit blocks.
+            for (let gx = -3; gx <= 2; gx++) for (let gz = -3; gz <= 2; gz++) {
+                const bx = gx * 48 + 24, bz = gz * 48 + 24;
+                if (Math.abs(bx) < 30 && Math.abs(bz) < 30) continue;
+                const w = 25 + ((gx * 7 + gz * 3 + 80) % 5), d = 24 + ((gz * 5 + gx * 2 + 80) % 6);
+                const h = 8 + ((Math.abs(gx * 11 + gz * 7) % 4) * 2.5);
+                const building = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), buildingMats[Math.abs(gx * 3 + gz * 5) % buildingMats.length]);
+                building.position.set(bx, h / 2, bz);
+                building.castShadow = true; building.receiveShadow = true;
+                this.worldGroup.add(building);
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.45, d + 0.5), sidewalkMat);
+                roof.position.set(bx, h + 0.2, bz); this.worldGroup.add(roof);
+                // Window bands on both street-facing sides.
+                const windowMat = new THREE.MeshStandardMaterial({ color: 0x253b49, metalness: 0.25, roughness: 0.35 });
+                for (let level = 1; level <= Math.max(1, Math.floor(h / 3.2)); level++) {
+                    for (let wx = -1; wx <= 1; wx++) {
+                        const win = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.35, 0.12), windowMat);
+                        win.position.set(bx + wx * 6, level * 2.6, bz + d / 2 + 0.08); this.worldGroup.add(win);
+                    }
+                }
+                this.obstacles.push({ x: bx, z: bz, radius: Math.hypot(w, d) * 0.46 });
+            }
+            // Asphalt road grid and simple center markings.
+            for (let i = -2; i <= 2; i++) {
+                const roadX = new THREE.Mesh(new THREE.BoxGeometry(18, 0.08, 520), roadMat);
+                roadX.position.set(i * 48, 0.05, 0); this.worldGroup.add(roadX);
+                const roadZ = new THREE.Mesh(new THREE.BoxGeometry(520, 0.08, 18), roadMat);
+                roadZ.position.set(0, 0.06, i * 48); this.worldGroup.add(roadZ);
+                for (let dash = -4; dash <= 4; dash++) {
+                    const markX = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 4), lineMat);
+                    markX.position.set(i * 48, 0.11, dash * 52); this.worldGroup.add(markX);
+                    const markZ = new THREE.Mesh(new THREE.BoxGeometry(4, 0.03, 0.22), lineMat);
+                    markZ.position.set(dash * 52, 0.11, i * 48); this.worldGroup.add(markZ);
+                }
+            }
+            // Scattered rubble is kept clear of the main road corridors.
+            const rubbleMat = new THREE.MeshStandardMaterial({ color: 0x575957, roughness: 1 });
+            for (let i = 0; i < 22; i++) {
+                const x = (Math.random() - 0.5) * 430, z = (Math.random() - 0.5) * 430;
+                if (Math.abs(x % 48) < 12 || Math.abs(z % 48) < 12) continue;
+                const r = 0.7 + Math.random() * 1.4;
+                const rubble = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), rubbleMat);
+                rubble.position.set(x, r * 0.45, z); rubble.castShadow = true; this.worldGroup.add(rubble);
+                this.obstacles.push({ x, z, radius: r + 1.2 });
+            }
+
+            // Spawn Player Tank
+            const spec = { ...GAME_DATA.tank.find(t => t.id === this.selectedVehicleId) };
+            // The Maus is exceptionally powerful only when controlled by the player.
+            if (spec.id === 'maus') {
+                spec.hp = 5000;
+                spec.damage = 1000;
+            }
+            const built = ModelBuilder.buildTank(spec);
+            this.worldGroup.add(built.root);
+
+            this.player = {
+                spec,
+                mesh: built.root,
+                turretPivot: built.turretPivot,
+                gunPivot: built.gunPivot,
+                muzzleTip: built.muzzleTip,
+                hullMesh: built.hullMesh,
+                turretMesh: built.turretMesh,
+                x: 0, y: 0, z: 0,
+                heading: 0,
+                speed: 0,
+                turretYaw: 0,
+                gunPitch: 0.04,
+                hp: spec.hp,
+                maxHp: spec.hp,
+                reloadTimer: 0,
+                alive: true,
+                deathAnim: null
+            };
+
+            // Spawn 4 Enemy AI Tanks
+            const enemySpecs = GAME_DATA.tank.filter(t => t.id !== spec.id);
+            const spawnCoords = [
+                { x: -96, z: 144 },
+                { x: 96, z: 144 },
+                { x: -144, z: -96 },
+                { x: 144, z: -96 }
+            ];
+            spawnCoords.forEach((pt, idx) => {
+                const eSpec = { ...enemySpecs[idx % enemySpecs.length] };
+                eSpec.hp = Math.round(eSpec.hp * 0.48);
+                eSpec.damage = Math.max(8, Math.round(eSpec.damage * 0.42));
+                if (eSpec.id === 'maus') { eSpec.hp = 105; eSpec.damage = 18; }
+                const eBuilt = ModelBuilder.buildTank(eSpec);
+                const ey = this.getTerrainHeight(pt.x, pt.z);
+                eBuilt.root.position.set(pt.x, ey, pt.z);
+                this.worldGroup.add(eBuilt.root);
+
+                this.enemies.push({
+                    spec: eSpec,
+                    mesh: eBuilt.root,
+                    turretPivot: eBuilt.turretPivot,
+                    gunPivot: eBuilt.gunPivot,
+                    muzzleTip: eBuilt.muzzleTip,
+                    x: pt.x, y: ey, z: pt.z,
+                    heading: Math.random() * Math.PI * 2,
+                    turretYaw: 0,
+                    hp: eSpec.hp,
+                    maxHp: eSpec.hp,
+                    reloadTimer: 1.5 + Math.random() * 2,
+                    alive: true,
+                    deathAnim: null
+                });
+            });
+
+            // HUD Configuration
+            document.getElementById('hud-mode-label').textContent = 'ARMORED ENGAGEMENT';
+            document.getElementById('hud-vessel-name').textContent = spec.name;
+            document.getElementById('hud-hp-label').textContent = 'ARMOR INTEGRITY';
+            document.getElementById('hud-sec-label').textContent = 'BREECH RELOAD';
+            document.getElementById('combat-reticle').classList.remove('hidden');
+            document.getElementById('radar-container').classList.remove('hidden');
+            document.getElementById('liner-standings').classList.add('hidden');
+            document.getElementById('hud-radar-title').textContent = 'BATTLEFIELD RADAR';
+        },
+
+        // ========================================================================
+        // MODE 2: WARSHIP PLAY (NAVAL SURFACE COMBAT)
+        // ========================================================================
+        createOceanSurface() {
+            const waterGeo = new THREE.PlaneGeometry(3600, 3600, 96, 96);
+            waterGeo.rotateX(-Math.PI / 2);
+            const waterMat = new THREE.MeshStandardMaterial({
+                color: 0x0a3454,
+                normalMap: TextureFactory.makeWaterNormalMap(),
+                roughness: 0.24,
+                metalness: 0.72
+            });
+            this.waterMesh = new THREE.Mesh(waterGeo, waterMat);
+            this.waterMesh.receiveShadow = true;
+            this.worldGroup.add(this.waterMesh);
+
+            // Distant Volcanic Islands for Tactical Navigation
+            const islandMat = new THREE.MeshStandardMaterial({ color: 0x3b4d34, roughness: 0.9 });
+            const beachMat = new THREE.MeshStandardMaterial({ color: 0xc2b280, roughness: 0.85 });
+            const islandSpots = [
+                { x: -180, z: 220, r: 42 },
+                { x: 240, z: 180, r: 55 },
+                { x: -230, z: -210, r: 48 },
+                { x: 210, z: -260, r: 38 }
+            ];
+            islandSpots.forEach(isl => {
+                const group = new THREE.Group();
+                const beach = new THREE.Mesh(new THREE.CylinderGeometry(isl.r * 0.82, isl.r, 2.2, 20), beachMat);
+                beach.position.y = 0.6;
+                const peak = new THREE.Mesh(new THREE.ConeGeometry(isl.r * 0.78, isl.r * 0.65, 16), islandMat);
+                peak.position.y = 1.6 + isl.r * 0.32;
+                group.add(beach, peak);
+                group.position.set(isl.x, 0, isl.z);
+                this.worldGroup.add(group);
+                this.obstacles.push({ x: isl.x, z: isl.z, radius: isl.r + 8 });
+            });
+        },
+
+        initWarshipMode() {
+            this.setupLighting(0x7aa4c9, 0x89b0d1, 0.0014);
+            this.createOceanSurface();
+
+            const spec = GAME_DATA.warship.find(w => w.id === this.selectedVehicleId);
+            const built = ModelBuilder.buildWarship(spec);
+            this.worldGroup.add(built.root);
+
+            this.player = {
+                spec,
+                mesh: built.root,
+                hullGroup: built.hullGroup,
+                turrets: built.turrets,
+                aircrafts: built.aircrafts,
+                x: 0, y: 0, z: 0,
+                heading: 0,
+                throttle: 0, // -1 to 3 (Full Astern to Flank Ahead)
+                speed: 0,
+                rudder: 0,
+                turretTrain: 0,
+                gunRange: 240,
+                hp: spec.hp,
+                maxHp: spec.hp,
+                reloadTimer: 0,
+                alive: true,
+                sinkState: null
+            };
+
+            // Spawn 3 Enemy Warships
+            const enemyPool = GAME_DATA.warship.filter(w => w.id !== spec.id && w.type !== 'carrier');
+            const positions = [
+                { x: -110, z: 210, h: Math.PI * 0.85 },
+                { x: 130, z: 250, h: -Math.PI * 0.75 },
+                { x: 20, z: -230, h: 0.2 }
+            ];
+            positions.forEach((p, idx) => {
+                const eSpec = { ...enemyPool[idx % enemyPool.length] };
+                eSpec.hp = Math.round(eSpec.hp * 0.52);
+                eSpec.damage = Math.round(eSpec.damage * 0.48);
+                const eBuilt = ModelBuilder.buildWarship(eSpec);
+                eBuilt.root.position.set(p.x, 0, p.z);
+                eBuilt.root.rotation.y = p.h;
+                this.worldGroup.add(eBuilt.root);
+
+                this.enemies.push({
+                    spec: eSpec,
+                    mesh: eBuilt.root,
+                    hullGroup: eBuilt.hullGroup,
+                    turrets: eBuilt.turrets,
+                    x: p.x, y: 0, z: p.z,
+                    heading: p.h,
+                    speed: eSpec.maxSpeed * 0.65,
+                    hp: eSpec.hp,
+                    maxHp: eSpec.hp,
+                    reloadTimer: 2.0 + idx * 1.1,
+                    alive: true,
+                    sinkState: null
+                });
+            });
+
+            document.getElementById('hud-mode-label').textContent = 'NAVAL SURFACE ACTION';
+            document.getElementById('hud-vessel-name').textContent = spec.name;
+            document.getElementById('hud-hp-label').textContent = 'HULL & BUOYANCY';
+            document.getElementById('hud-sec-label').textContent = spec.type === 'carrier' ? 'AIR STRIKE READY' : 'MAIN BATTERY';
+            document.getElementById('combat-reticle').classList.remove('hidden');
+            document.getElementById('radar-container').classList.remove('hidden');
+            document.getElementById('liner-standings').classList.add('hidden');
+            document.getElementById('hud-radar-title').textContent = 'SURFACE RADAR';
+        },
+
+        // ========================================================================
+        // MODE 3: OCEAN LINER PLAY (NEW YORK TO ENGLAND TRANSATLANTIC RACE)
+        // ========================================================================
+        initLinerMode() {
+            this.setupLighting(0x88b4d8, 0x9bc0de, 0.0011);
+            this.createOceanSurface();
+
+            // NEW YORK HARBOR START LANDMARKS (Statue of Liberty & Harbor Buoys)
+            const libertyGroup = new THREE.Group();
+            const pedestal = new THREE.Mesh(
+                new THREE.BoxGeometry(14, 18, 14),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 })
+            );
+            pedestal.position.y = 9;
+            const statue = new THREE.Mesh(
+                new THREE.CylinderGeometry(2.2, 3.6, 22, 12),
+                new THREE.MeshStandardMaterial({ color: 0x5eead4, roughness: 0.6 })
+            );
+            statue.position.y = 28;
+            const torch = new THREE.Mesh(
+                new THREE.SphereGeometry(1.4, 10, 10),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a })
+            );
+            torch.position.set(2.5, 41, 1.5);
+            libertyGroup.add(pedestal, statue, torch);
+            libertyGroup.position.set(-48, 0, 15);
+            this.worldGroup.add(libertyGroup);
+
+            // ENGLAND FINISH LINE: White Cliffs of Dover / South Coast & Harbor Gate
+            const finishZ = this.raceDistance;
+            const cliffMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.88 });
+            const grassTopMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.9 });
+            [-1, 1].forEach(side => {
+                const cliff = new THREE.Mesh(new THREE.BoxGeometry(140, 48, 90), cliffMat);
+                cliff.position.set(side * 125, 22, finishZ + 45);
+                const cap = new THREE.Mesh(new THREE.BoxGeometry(142, 4, 92), grassTopMat);
+                cap.position.set(side * 125, 47, finishZ + 45);
+                this.worldGroup.add(cliff, cap);
+
+                // Harbor Breakwater Lighthouses
+                const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.5, 16, 12), cliffMat);
+                tower.position.set(side * 46, 8, finishZ);
+                const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.6, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+                beacon.position.set(side * 46, 17, finishZ);
+                this.worldGroup.add(tower, beacon);
+            });
+
+            // North Atlantic Icebergs in Mid-Ocean (z = 650 to 1850)
+            const iceMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.35, metalness: 0.1 });
+            for (let i = 0; i < 24; i++) {
+                const iz = 520 + (i / 24) * 1450;
+                const ix = (Math.sin(i * 2.7) * 0.5 + (Math.random() - 0.5) * 0.6) * 180;
+                const rad = 5 + Math.random() * 8;
+                const berg = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 1), iceMat);
+                berg.scale.set(1.2, 0.75 + Math.random() * 0.5, 1.1);
+                berg.position.set(ix, rad * 0.35, iz);
+                this.worldGroup.add(berg);
+                this.obstacles.push({ x: ix, z: iz, radius: rad * 0.95 });
+            }
+
+            // Spawn All 5 Ocean Liners Side-by-Side Leaving New York
+            const lanes = [-45, -27, -9, 9, 27, 45];
+            GAME_DATA.liner.forEach((spec, idx) => {
+                const built = ModelBuilder.buildOceanLiner(spec);
+                const startX = lanes[idx];
+                built.root.position.set(startX, 0, 0);
+                this.worldGroup.add(built.root);
+
+                const linerObj = {
+                    spec,
+                    mesh: built.root,
+                    isPlayer: spec.id === this.selectedVehicleId,
+                    x: startX,
+                    y: 0,
+                    z: 0,
+                    heading: 0,
+                    throttle: spec.id === this.selectedVehicleId ? 2 : 3,
+                    speed: 0,
+                    rudder: 0,
+                    hp: 100,
+                    maxHp: 100,
+                    boilerTemp: 35, // 0 to 100 (Overheat above 95 reduces speed)
+                    finished: false,
+                    finishTime: 0,
+                    isSinking: false,
+                    sinkTimer: 0
+                };
+                this.oceanLiners.push(linerObj);
+                if (linerObj.isPlayer) this.player = linerObj;
+            });
+
+            this.raceTimer = 0;
+            this.cameraYawOffset = 0;
+
+            const playerSpec = this.player.spec;
+            document.getElementById('hud-mode-label').textContent = 'BLUE RIBAND CROSSING (NY → ENGLAND)';
+            document.getElementById('hud-vessel-name').textContent = playerSpec.name;
+            document.getElementById('hud-hp-label').textContent = 'HULL WATERTIGHT INTEGRITY';
+            document.getElementById('hud-sec-label').textContent = 'BOILER STEAM PRESSURE';
+            document.getElementById('combat-reticle').classList.add('hidden');
+            document.getElementById('radar-container').classList.add('hidden');
+            document.getElementById('liner-standings').classList.remove('hidden');
+            document.getElementById('hud-radar-title').textContent = 'ATLANTIC RACE POSITIONS';
+        },
+
+        // ------------------------------------------------------------------------
+        // WEAPONS, BALLISTICS & AIRSTRIKES
+        // ------------------------------------------------------------------------
+        handlePrimaryAction() {
+            if (!this.player || !this.player.alive || this.player.explorationOnly) return;
+
+            if (this.selectedMode === 'tank') {
+                if (this.player.reloadTimer > 0) return;
+                this.player.reloadTimer = this.player.spec.reloadTime;
+
+                const muzzlePos = new THREE.Vector3();
+                this.player.muzzleTip.getWorldPosition(muzzlePos);
+
+                const totalYaw = this.player.heading + this.player.turretYaw;
+                const pitch = this.player.gunPitch;
+                const dir = new THREE.Vector3(
+                    Math.sin(totalYaw) * Math.cos(pitch),
+                    Math.sin(pitch),
+                    Math.cos(totalYaw) * Math.cos(pitch)
+                ).normalize();
+
+                this.spawnShell(muzzlePos, dir.multiplyScalar(145), this.player.spec.damage, true, 18);
+                this.spawnExplosion(muzzlePos, 1.1, 0xffb703);
+            } else if (this.selectedMode === 'warship') {
+                if (this.player.reloadTimer > 0) return;
+                this.player.reloadTimer = this.player.spec.reloadTime;
+
+                if (this.player.spec.type === 'carrier') {
+                    // Launch SBD Dauntless Dive-Bomber Squadron toward nearest enemy!
+                    const target = this.getNearestEnemy(this.player.x, this.player.z);
+                    this.launchCarrierStrike(target);
+                    this.showToast('SBD DAUNTLESS SQUADRON LAUNCHED!');
+                } else {
+                    // Fire Full Naval Broadside Salvo from all main turrets!
+                    const aimAngle = this.player.heading + this.player.turretTrain;
+                    const range = this.player.gunRange;
+                    const flightTime = 1.65;
+                    const horizSpeed = range / flightTime;
+                    const vy = 0.5 * 28 * flightTime; // Gravity = 28
+
+                    this.player.turrets.forEach((t, idx) => {
+                        const tPos = new THREE.Vector3();
+                        t.pivot.getWorldPosition(tPos);
+                        tPos.y += 0.6;
+                        const spread = (idx - 1.5) * 0.025;
+                        const vx = Math.sin(aimAngle + spread) * horizSpeed;
+                        const vz = Math.cos(aimAngle + spread) * horizSpeed;
+                        this.spawnShell(tPos, new THREE.Vector3(vx, vy, vz), this.player.spec.damage * 0.45, true, 28);
+                        this.spawnExplosion(tPos, 1.5, 0xfbbf24);
+                    });
+                }
+            }
+        },
+
+        launchCarrierStrike(target) {
+            const squadron = new THREE.Group();
+            const planeMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.4, metalness: 0.5 });
+            for (let i = -1; i <= 1; i++) {
+                const p = new THREE.Group();
+                const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.08, 1.9, 10).rotateX(Math.PI / 2), planeMat);
+                const wing = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.06, 0.52), planeMat);
+                p.add(body, wing);
+                p.position.set(i * 3.2, Math.abs(i) * 0.6, -Math.abs(i) * 2.2);
+                squadron.add(p);
+            }
+            squadron.position.set(this.player.x, 6.5, this.player.z);
+            this.worldGroup.add(squadron);
+
+            this.aircraftStrikes.push({
+                mesh: squadron,
+                x: this.player.x,
+                y: 6.5,
+                z: this.player.z,
+                target,
+                damage: this.player.spec.damage * 1.4,
+                life: 8.0
+            });
+        },
+
+        spawnShell(pos, vel, damage, isPlayer, gravity = 18, sourceName = null) {
+            const shell = new THREE.Mesh(
+                new THREE.SphereGeometry(isPlayer ? 0.28 : 0.25, 8, 8),
+                new THREE.MeshBasicMaterial({ color: isPlayer ? 0xfef08a : 0xf87171 })
+            );
+            shell.position.copy(pos);
+            this.worldGroup.add(shell);
+
+            this.projectiles.push({
+                mesh: shell,
+                pos: pos.clone(),
+                vel: vel.clone(),
+                damage,
+                isPlayer,
+                sourceName,
+                gravity,
+                life: 5.0
+            });
+        },
+
+        spawnExplosion(pos, scale = 2.0, colorHex = 0xf97316, isWaterSplash = false) {
+            const count = isWaterSplash ? 12 : 16;
+            for (let i = 0; i < count; i++) {
+                const mat = new THREE.MeshBasicMaterial({
+                    color: isWaterSplash ? 0xe0f2fe : (i % 2 === 0 ? colorHex : 0x1e293b),
+                    transparent: true,
+                    opacity: 0.9
+                });
+                const p = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 * scale, 0), mat);
+                p.position.copy(pos);
+                this.worldGroup.add(p);
+
+                const vel = new THREE.Vector3(
+                    (Math.random() - 0.5) * 14 * scale,
+                    (2 + Math.random() * 10) * scale,
+                    (Math.random() - 0.5) * 14 * scale
+                );
+                this.particles.push({
+                    mesh: p,
+                    vel,
+                    gravity: isWaterSplash ? 24 : 5,
+                    life: 0.65 + Math.random() * 0.55,
+                    maxLife: 1.2,
+                    grow: !isWaterSplash
+                });
+            }
+        },
+
+        showToast(msg) {
+            const el = document.getElementById('event-banner');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(this.toastTimer);
+            this.toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+        },
+
+        getNearestEnemy(x, z) {
+            let best = null;
+            let bestDist = Infinity;
+            this.enemies.forEach(e => {
+                if (!e.alive) return;
+                const d = Math.hypot(e.x - x, e.z - z);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = e;
+                }
+            });
+            return best;
+        },
+
+        // ------------------------------------------------------------------------
+        // REALISTIC DESTRUCTION & SINKING PHYSICS
+        // ------------------------------------------------------------------------
+        knockOutTank(tank, isPlayer) {
+            if (!tank.alive) return;
+            tank.alive = false;
+            this.spawnExplosion(new THREE.Vector3(tank.x, tank.y + 1.5, tank.z), 3.6, 0xf97316);
+
+            // Realistic Catastrophic Cook-Off: Turret pops upward/sideways & hull chars black
+            const charMat = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.95 });
+            tank.mesh.traverse(child => {
+                if (child.isMesh) child.material = charMat;
+            });
+
+            tank.deathAnim = {
+                timer: 0,
+                turretVel: new THREE.Vector3((Math.random() - 0.5) * 9, 14, (Math.random() - 0.5) * 9),
+                turretRotVel: new THREE.Vector3(4.5, 3.2, -3.8),
+                turretLanded: false
+            };
+
+            if (isPlayer) {
+                this.state = 'outcome';
+                this.showOutcomeModal(
+                    'ARMORED VEHICLE KNOCKED OUT',
+                    'AMMUNITION RACK DETONATION',
+                    `Your ${tank.spec.name} suffered a catastrophic internal propellant cook-off. Overpressure blew the turret ring clear of the hull, followed by an engine compartment fire. KILLED BY: ${tank.lastHitBy || 'Unknown enemy'}.`,
+                    true
+                );
+            } else {
+                this.showToast(`ENEMY ${tank.spec.name.toUpperCase()} DESTROYED!`);
+                this.checkCombatVictory();
+            }
+        },
+
+        sinkWarship(ship, isPlayer) {
+            if (!ship.alive) return;
+            ship.alive = false;
+            this.spawnExplosion(new THREE.Vector3(ship.x, 3.0, ship.z), 4.5, 0xf97316);
+
+            // Realistic Sinking Parameters: Port/Starboard List + Bow/Stern Trim + Progressive Immersion
+            const listDir = Math.random() < 0.5 ? 1 : -1;
+            const bowHeavy = Math.random() < 0.55 ? 1 : -1;
+
+            ship.sinkState = {
+                timer: 0,
+                listDir,
+                bowHeavy,
+                rollAngle: 0,
+                pitchAngle: 0,
+                sinkDepth: 0
+            };
+
+            if (isPlayer) {
+                this.state = 'outcome';
+                const cause = bowHeavy > 0
+                    ? 'PROGRESSIVE BOW FLOODING & CAPSIZING'
+                    : 'MAGAZINE EXPLOSION & STERN FOUNDERING';
+                this.showOutcomeModal(
+                    'WARSHIP SUNK IN ACTION',
+                    cause,
+                    `Critical underwater hull breaches flooded main boiler rooms aboard ${ship.spec.name}. Counter-flooding failed to arrest a severe ${listDir > 0 ? 'starboard' : 'port'} list as the vessel plunged beneath the waves. KILLED BY: ${ship.lastHitBy || 'Unknown enemy'}.`,
+                    true
+                );
+            } else {
+                this.showToast(`ENEMY ${ship.spec.name.toUpperCase()} SINKING!`);
+                this.checkCombatVictory();
+            }
+        },
+
+        checkCombatVictory() {
+            const remaining = this.enemies.filter(e => e.alive).length;
+            if (remaining === 0 && this.player.alive) {
+                this.state = 'outcome';
+                this.showOutcomeModal(
+                    'VICTORY ACHIEVED',
+                    this.selectedMode === 'tank' ? 'SECTOR SECURED' : 'ENEMY FLEET SUNK',
+                    `All enemy forces have been neutralized. Your ${this.player.spec.name} survived the engagement with ${Math.ceil((this.player.hp / this.player.maxHp) * 100)}% structural integrity.`,
+                    false
+                );
+            }
+        },
+
+        showOutcomeModal(badge, title, desc, isDefeat) {
+            const modal = document.getElementById('outcome-modal');
+            const badgeEl = document.getElementById('outcome-badge');
+            badgeEl.textContent = badge;
+            badgeEl.className = isDefeat
+                ? 'inline-block px-3 py-1 rounded-full bg-red-500/20 border border-red-400/40 text-red-300 text-xs font-mono-tech uppercase tracking-wider mb-2'
+                : 'inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-mono-tech uppercase tracking-wider mb-2';
+            document.getElementById('outcome-title').textContent = title;
+            document.getElementById('outcome-desc').textContent = desc;
+            modal.classList.remove('hidden');
+        },
+
+        // ------------------------------------------------------------------------
+        // PER-FRAME SIMULATION UPDATE
+        // ------------------------------------------------------------------------
+        updateTankMode(dt) {
+            const p = this.player;
+
+            if (p.alive) {
+                // WASD Driving
+                const forwardInput = Math.max(-1, Math.min(1, this.touchDrive.y + (this.keys['KeyW'] ? 1 : 0) - (this.keys['KeyS'] ? 1 : 0)));
+                const turnInput = Math.max(-1, Math.min(1, -this.touchDrive.x + (this.keys['KeyA'] ? 1 : 0) - (this.keys['KeyD'] ? 1 : 0)));
+
+                const targetSpeed = forwardInput * p.spec.maxSpeed;
+                p.speed += (targetSpeed - p.speed) * Math.min(1, dt * 3.5);
+                p.heading += turnInput * p.spec.turnSpeed * dt * (p.speed < -0.5 ? -1 : 1);
+
+                const nextX = p.x + Math.sin(p.heading) * p.speed * dt;
+                const nextZ = p.z + Math.cos(p.heading) * p.speed * dt;
+
+                // Obstacle collision check
+                let blocked = false;
+                for (const obs of this.obstacles) {
+                    if (Math.hypot(nextX - obs.x, nextZ - obs.z) < obs.radius + 1.8) {
+                        blocked = true;
+                        break;
+                    }
+                }
+                if (!blocked && Math.abs(nextX) < 340 && Math.abs(nextZ) < 340) {
+                    p.x = nextX;
+                    p.z = nextZ;
+                } else {
+                    p.speed *= -0.25;
+                }
+
+                // Terrain height & realistic pitch/roll slope alignment
+                p.y = this.getTerrainHeight(p.x, p.z);
+                const hFront = this.getTerrainHeight(p.x + Math.sin(p.heading) * 2.0, p.z + Math.cos(p.heading) * 2.0);
+                const hRight = this.getTerrainHeight(p.x + Math.cos(p.heading) * 1.5, p.z - Math.sin(p.heading) * 1.5);
+                const pitchSlope = Math.atan2(p.y - hFront, 2.0);
+                const rollSlope = Math.atan2(p.y - hRight, 1.5);
+
+                p.mesh.position.set(p.x, p.y, p.z);
+                p.mesh.rotation.order = 'YXZ';
+                p.mesh.rotation.y = p.heading;
+                p.mesh.rotation.x = pitchSlope;
+                p.mesh.rotation.z = rollSlope;
+
+                // Arrow Keys: Turret Traverse & Gun Elevation
+                const turretTurn = (this.keys['ArrowLeft'] ? 1 : 0) - (this.keys['ArrowRight'] ? 1 : 0);
+                const gunElev = (this.keys['ArrowUp'] ? 1 : 0) - (this.keys['ArrowDown'] ? 1 : 0);
+                p.turretYaw += turretTurn * 1.45 * dt;
+                p.gunPitch = Math.max(-0.08, Math.min(0.38, p.gunPitch + gunElev * 0.55 * dt));
+
+                p.turretPivot.rotation.y = p.turretYaw;
+                p.gunPivot.rotation.x = -p.gunPitch;
+
+                if (p.reloadTimer > 0) p.reloadTimer = Math.max(0, p.reloadTimer - dt);
+            }
+
+            // Update Dead Tanks (Turret Pop-off & Smoke Column)
+            const allTanks = [p, ...this.enemies];
+            allTanks.forEach(t => {
+                if (!t.alive && t.deathAnim) {
+                    t.deathAnim.timer += dt;
+                    if (!t.deathAnim.turretLanded) {
+                        t.turretPivot.position.addScaledVector(t.deathAnim.turretVel, dt);
+                        t.deathAnim.turretVel.y -= 26 * dt;
+                        t.turretPivot.rotation.x += t.deathAnim.turretRotVel.x * dt;
+                        t.turretPivot.rotation.z += t.deathAnim.turretRotVel.z * dt;
+                        if (t.turretPivot.position.y <= 0.35 && t.deathAnim.turretVel.y < 0) {
+                            t.turretPivot.position.y = 0.35;
+                            t.deathAnim.turretLanded = true;
+                        }
+                    }
+                    // Continuous black oil smoke & fire plume
+                    if (Math.random() < 0.45) {
+                        this.spawnExplosion(new THREE.Vector3(t.x, t.y + 1.6, t.z), 0.9, 0xf97316);
+                    }
+                }
+            });
+
+            // Enemy Tank AI Patrol & Counter-Fire
+            this.enemies.forEach(e => {
+                if (!e.alive) return;
+                const dx = p.x - e.x;
+                const dz = p.z - e.z;
+                const dist = Math.hypot(dx, dz);
+                const angleToPlayer = Math.atan2(dx, dz);
+
+                // Maneuver toward engagement range (55m - 95m)
+                const desiredHeading = dist > 85 ? angleToPlayer : angleToPlayer + Math.PI * 0.42;
+                let diff = Math.atan2(Math.sin(desiredHeading - e.heading), Math.cos(desiredHeading - e.heading));
+                e.heading += Math.sign(diff) * Math.min(Math.abs(diff), e.spec.turnSpeed * 0.65 * dt);
+
+                const moveSpd = dist > 45 ? e.spec.maxSpeed * 0.55 : e.spec.maxSpeed * 0.25;
+                e.x += Math.sin(e.heading) * moveSpd * dt;
+                e.z += Math.cos(e.heading) * moveSpd * dt;
+                e.y = this.getTerrainHeight(e.x, e.z);
+                e.mesh.position.set(e.x, e.y, e.z);
+                e.mesh.rotation.y = e.heading;
+
+                // Aim enemy turret smoothly at player
+                const relTargetYaw = angleToPlayer - e.heading;
+                const yawDiff = Math.atan2(Math.sin(relTargetYaw - e.turretYaw), Math.cos(relTargetYaw - e.turretYaw));
+                e.turretYaw += Math.sign(yawDiff) * Math.min(Math.abs(yawDiff), 1.15 * dt);
+                e.turretPivot.rotation.y = e.turretYaw;
+
+                // Fire back when aligned and in range
+                e.reloadTimer -= dt;
+                if (e.reloadTimer <= 0 && dist < 190 && Math.abs(yawDiff) < 0.18 && p.alive) {
+                    e.reloadTimer = e.spec.reloadTime * 1.45;
+                    const mPos = new THREE.Vector3();
+                    e.muzzleTip.getWorldPosition(mPos);
+                    const totalYaw = e.heading + e.turretYaw;
+                    const flightT = dist / 125;
+                    const vy = 0.5 * 18 * flightT + (p.y - e.y) / Math.max(0.2, flightT);
+                    const vel = new THREE.Vector3(Math.sin(totalYaw) * 125, vy, Math.cos(totalYaw) * 125);
+                    this.spawnShell(mPos, vel, e.spec.damage * 0.45, false, 18, e.spec.name);
+                    this.spawnExplosion(mPos, 0.9, 0xfbbf24);
+                }
+            });
+
+            // HUD Telemetry
+            const kmh = Math.round(Math.abs(p.speed) * 2.3);
+            const hdg = (((Math.round((-p.heading * 180) / Math.PI) % 360) + 360) % 360).toString().padStart(3, '0');
+            const tDeg = (((Math.round((-p.turretYaw * 180) / Math.PI) % 360) + 360) % 360).toString().padStart(3, '0');
+            const estRange = Math.round(60 + p.gunPitch * 950);
+
+            document.getElementById('hud-stat1-label').textContent = 'ENEMY TANKS';
+            document.getElementById('hud-stat1-val').textContent = `${this.enemies.filter(e => e.alive).length} / ${this.enemies.length}`;
+            document.getElementById('hud-stat2-val').textContent = `${kmh} km/h | ${hdg}°`;
+            document.getElementById('hud-throttle').textContent = `GEAR: ${p.speed > 1 ? 'FWD' : (p.speed < -1 ? 'REV' : 'NEUTRAL')}`;
+            document.getElementById('hud-turret').textContent = `TURRET: ${tDeg}°`;
+            document.getElementById('reticle-range').textContent = p.reloadTimer <= 0
+                ? `ELEV: ${estRange}m | LOADED`
+                : `RELOADING (${p.reloadTimer.toFixed(1)}s)`;
+
+            this.updateCombatBars(p.hp, p.maxHp, 1 - (p.reloadTimer / p.spec.reloadTime), p.reloadTimer <= 0 ? 'LOADED [SPACE]' : `${p.reloadTimer.toFixed(1)}s`);
+            this.updateEnemyHpBars();
+        },
+
+        updateWarshipMode(dt, elapsed) {
+            const p = this.player;
+
+            // Animate subtle ocean wave texture & gentle buoyancy heave
+            if (this.waterMesh) {
+                this.waterMesh.material.normalMap.offset.x = elapsed * 0.015;
+                this.waterMesh.material.normalMap.offset.y = elapsed * 0.012;
+            }
+
+            if (p.alive) {
+                // Telegraph Throttle (W/S) & Rudder (A/D)
+                const throttleInput = Math.max(-1, Math.min(1, this.touchDrive.y + (this.keys['KeyW'] ? 1 : 0) - (this.keys['KeyS'] ? 1 : 0)));
+                if (throttleInput > 0.05) p.throttle = Math.min(1, p.throttle + dt * 0.8 * throttleInput);
+                else if (throttleInput < -0.05) p.throttle = Math.max(-0.4, p.throttle + dt * 0.8 * throttleInput);
+                else p.throttle *= Math.max(0, 1 - dt * 0.15);
+                const rudderIn = Math.max(-1, Math.min(1, -this.touchDrive.x + (this.keys['KeyA'] ? 1 : 0) - (this.keys['KeyD'] ? 1 : 0)));
+                p.rudder += (rudderIn - p.rudder) * Math.min(1, dt * 2.5);
+
+                const targetSpd = p.throttle * p.spec.maxSpeed;
+                p.speed += (targetSpd - p.speed) * Math.min(1, dt * 0.9);
+                p.heading += p.rudder * p.spec.turnSpeed * dt * (p.speed / p.spec.maxSpeed);
+
+                const nx = p.x + Math.sin(p.heading) * p.speed * dt;
+                const nz = p.z + Math.cos(p.heading) * p.speed * dt;
+
+                // Island collision prevention
+                let islandHit = false;
+                for (const obs of this.obstacles) {
+                    if (Math.hypot(nx - obs.x, nz - obs.z) < obs.radius + 14) {
+                        islandHit = true;
+                        break;
+                    }
+                }
+                if (!islandHit) {
+                    p.x = nx;
+                    p.z = nz;
+                } else {
+                    p.speed *= -0.3;
+                }
+
+                // Realistic Ship Roll in Turns & Ocean Swell Heave
+                const waveHeave = Math.sin(elapsed * 1.4 + p.x * 0.02) * 0.25;
+                const turnHeel = -p.rudder * (p.speed / p.spec.maxSpeed) * 0.07;
+                p.mesh.position.set(p.x, waveHeave, p.z);
+                p.mesh.rotation.y = p.heading;
+                p.hullGroup.rotation.z = turnHeel + Math.cos(elapsed * 1.1) * 0.025;
+                p.hullGroup.rotation.x = Math.sin(elapsed * 0.9) * 0.018;
+
+                // Arrow Keys: Train Turrets & Adjust Gun Elevation/Range
+                const trainIn = (this.keys['ArrowLeft'] ? 1 : 0) - (this.keys['ArrowRight'] ? 1 : 0);
+                const rangeIn = (this.keys['ArrowUp'] ? 1 : 0) - (this.keys['ArrowDown'] ? 1 : 0);
+                p.turretTrain += trainIn * 0.95 * dt;
+                p.gunRange = Math.max(90, Math.min(420, p.gunRange + rangeIn * 115 * dt));
+
+                p.turrets.forEach(t => {
+                    t.pivot.rotation.y = p.turretTrain;
+                });
+
+                if (p.reloadTimer > 0) p.reloadTimer = Math.max(0, p.reloadTimer - dt);
+
+                // Wake foam particles behind stern
+                if (Math.abs(p.speed) > 2 && Math.random() < 0.35) {
+                    const sternX = p.x - Math.sin(p.heading) * (p.spec.length * 0.52);
+                    const sternZ = p.z - Math.cos(p.heading) * (p.spec.length * 0.52);
+                    this.spawnExplosion(new THREE.Vector3(sternX, 0.2, sternZ), 0.55, 0xe0f2fe, true);
+                }
+            }
+
+            // Realistic Sinking Animation for All Sinking Warships
+            const allShips = [p, ...this.enemies];
+            allShips.forEach(s => {
+                if (!s.alive && s.sinkState) {
+                    const st = s.sinkState;
+                    st.timer += dt;
+                    // Progressive list (up to 78 degrees capsizing) & trim down by bow or stern
+                    st.rollAngle = Math.min(1.38, st.rollAngle + dt * 0.11);
+                    st.pitchAngle = Math.min(0.42, st.pitchAngle + dt * 0.038);
+                    st.sinkDepth += dt * 0.62;
+
+                    s.mesh.position.y = -st.sinkDepth;
+                    s.hullGroup.rotation.z = st.listDir * st.rollAngle;
+                    s.hullGroup.rotation.x = st.bowHeavy * st.pitchAngle;
+
+                    if (st.sinkDepth < 11 && Math.random() < 0.35) {
+                        this.spawnExplosion(new THREE.Vector3(s.x, 0.4, s.z), 1.3, 0xe0f2fe, true);
+                    }
+                }
+            });
+
+            // Enemy Warship AI Maneuvering & Salvo Fire
+            this.enemies.forEach(e => {
+                if (!e.alive) return;
+                const dx = p.x - e.x;
+                const dz = p.z - e.z;
+                const dist = Math.hypot(dx, dz);
+                const angleToPlayer = Math.atan2(dx, dz);
+
+                // Broadside circle maneuver around player at ~180m
+                const broadsideAngle = angleToPlayer + Math.PI * 0.48;
+                const diff = Math.atan2(Math.sin(broadsideAngle - e.heading), Math.cos(broadsideAngle - e.heading));
+                e.heading += Math.sign(diff) * Math.min(Math.abs(diff), e.spec.turnSpeed * dt);
+
+                e.x += Math.sin(e.heading) * e.speed * dt;
+                e.z += Math.cos(e.heading) * e.speed * dt;
+                e.mesh.position.set(e.x, Math.sin(elapsed * 1.3 + e.x * 0.02) * 0.22, e.z);
+                e.mesh.rotation.y = e.heading;
+
+                // Rotate enemy turrets toward player
+                e.turrets.forEach(t => {
+                    t.pivot.rotation.y = angleToPlayer - e.heading;
+                });
+
+                e.reloadTimer -= dt;
+                if (e.reloadTimer <= 0 && dist < 390 && p.alive) {
+                    e.reloadTimer = e.spec.reloadTime * 1.5;
+                    const flightT = 1.75;
+                    const horizSpd = dist / flightT;
+                    const vy = 0.5 * 28 * flightT;
+                    const spread = (Math.random() - 0.5) * 0.08;
+                    const vel = new THREE.Vector3(
+                        Math.sin(angleToPlayer + spread) * horizSpd,
+                        vy,
+                        Math.cos(angleToPlayer + spread) * horizSpd
+                    );
+                    this.spawnShell(new THREE.Vector3(e.x, 3.8, e.z), vel, e.spec.damage * 0.35, false, 28, e.spec.name);
+                    this.spawnExplosion(new THREE.Vector3(e.x, 3.8, e.z), 1.4, 0xfbbf24);
+                }
+            });
+
+            // Carrier Dive-Bomber Airstrike Update
+            for (let i = this.aircraftStrikes.length - 1; i >= 0; i--) {
+                const sq = this.aircraftStrikes[i];
+                sq.life -= dt;
+                if (!sq.target || !sq.target.alive || sq.life <= 0) {
+                    this.worldGroup.remove(sq.mesh);
+                    this.aircraftStrikes.splice(i, 1);
+                    continue;
+                }
+                const dx = sq.target.x - sq.x;
+                const dz = sq.target.z - sq.z;
+                const dist = Math.hypot(dx, dz);
+                const yaw = Math.atan2(dx, dz);
+                sq.x += Math.sin(yaw) * 68 * dt;
+                sq.z += Math.cos(yaw) * 68 * dt;
+                sq.y = dist < 45 ? Math.max(4.5, sq.y - 18 * dt) : Math.min(22, sq.y + 12 * dt);
+                sq.mesh.position.set(sq.x, sq.y, sq.z);
+                sq.mesh.rotation.y = yaw;
+
+                if (dist < 10) {
+                    this.spawnExplosion(new THREE.Vector3(sq.target.x, 2.8, sq.target.z), 3.4, 0xf97316);
+                    this.damageWarship(sq.target, sq.damage, false);
+                    this.worldGroup.remove(sq.mesh);
+                    this.aircraftStrikes.splice(i, 1);
+                }
+            }
+
+            // HUD Updates
+            const knots = Math.round(Math.abs(p.speed) * 1.25);
+            const hdg = (((Math.round((-p.heading * 180) / Math.PI) % 360) + 360) % 360).toString().padStart(3, '0');
+            const tDeg = (((Math.round((-p.turretTrain * 180) / Math.PI) % 360) + 360) % 360).toString().padStart(3, '0');
+
+            document.getElementById('hud-stat1-label').textContent = 'ENEMY WARSHIPS';
+            document.getElementById('hud-stat1-val').textContent = `${this.enemies.filter(e => e.alive).length} / ${this.enemies.length}`;
+            document.getElementById('hud-stat2-val').textContent = `${knots} kts | ${hdg}°`;
+            document.getElementById('hud-throttle').textContent = `TELEGRAPH: ${Math.round(p.throttle * 100)}%`;
+            document.getElementById('hud-turret').textContent = `BATTERY: ${tDeg}°`;
+            document.getElementById('reticle-range').textContent = p.spec.type === 'carrier'
+                ? (p.reloadTimer <= 0 ? 'AIR GROUP READY [SPACE]' : `REARMING (${p.reloadTimer.toFixed(1)}s)`)
+                : `RANGE: ${Math.round(p.gunRange * 10)}m | ${p.reloadTimer <= 0 ? 'SALVO READY' : `${p.reloadTimer.toFixed(1)}s`}`;
+
+            this.updateCombatBars(p.hp, p.maxHp, 1 - (p.reloadTimer / p.spec.reloadTime), p.reloadTimer <= 0 ? 'READY [SPACE]' : `${p.reloadTimer.toFixed(1)}s`);
+            this.updateEnemyHpBars();
+        },
+
+        updateLinerMode(dt, elapsed) {
+            this.raceTimer += dt;
+            if (this.waterMesh) {
+                this.waterMesh.material.normalMap.offset.y = elapsed * 0.025;
+            }
+
+            // Camera Orbit with Arrow Keys
+            const camTurn = (this.keys['ArrowLeft'] ? 1 : 0) - (this.keys['ArrowRight'] ? 1 : 0);
+            this.cameraYawOffset += camTurn * 1.4 * dt;
+
+            this.oceanLiners.forEach(liner => {
+                // Ship-specific sinking sequences. Titanic and Britannic follow their
+                // documented losses; Olympic's sequence is hypothetical (she was scrapped),
+                // while SS United States uses the controlled 2026 reef-sinking profile.
+                if (liner.isSinking) {
+                    liner.sinkTimer += dt;
+                    liner.speed = 0;
+                    const t = liner.sinkTimer;
+                    const smooth = (a, b, v) => {
+                        const q = Math.max(0, Math.min(1, (v - a) / (b - a)));
+                        return q * q * (3 - 2 * q);
+                    };
+                    const shipId = liner.spec.id;
+
+                    if (shipId === 'rms_titanic') {
+                        // Cinematic Titanic sequence: the bow dives, the hull snaps
+                        // between funnels three and four, the stern rises, then both
+                        // sections disappear beneath the water.
+                        if (!liner.titanicSplitParts) {
+                            const bowSection = new THREE.Group();
+                            const sternSection = new THREE.Group();
+                            const originalParts = [...liner.mesh.children];
+                            const splitZ = -liner.spec.length * 0.14;
+
+                            originalParts.forEach(part => {
+                                const params = part.geometry && part.geometry.parameters;
+                                const isBox = part.isMesh &&
+                                    part.geometry.type === 'BoxGeometry' && params && params.depth > 0.5;
+                                const partMinZ = isBox ? part.position.z - params.depth / 2 : part.position.z;
+                                const partMaxZ = isBox ? part.position.z + params.depth / 2 : part.position.z;
+
+                                if (isBox && partMinZ < splitZ && partMaxZ > splitZ) {
+                                    // Cut long deck and hull boxes precisely at the
+                                    // line between the third and fourth funnels.
+                                    const sternDepth = splitZ - partMinZ;
+                                    const bowDepth = partMaxZ - splitZ;
+                                    const sternPiece = new THREE.Mesh(
+                                        new THREE.BoxGeometry(params.width, params.height, sternDepth),
+                                        part.material
+                                    );
+                                    const bowPiece = new THREE.Mesh(
+                                        new THREE.BoxGeometry(params.width, params.height, bowDepth),
+                                        part.material
+                                    );
+                                    sternPiece.position.copy(part.position);
+                                    sternPiece.position.z = (partMinZ + splitZ) / 2;
+                                    bowPiece.position.copy(part.position);
+                                    bowPiece.position.z = (splitZ + partMaxZ) / 2;
+                                    [sternPiece, bowPiece].forEach(piece => {
+                                        piece.rotation.copy(part.rotation);
+                                        piece.scale.copy(part.scale);
+                                        piece.castShadow = part.castShadow;
+                                        piece.receiveShadow = part.receiveShadow;
+                                    });
+                                    sternSection.add(sternPiece);
+                                    bowSection.add(bowPiece);
+                                } else {
+                                    (partMaxZ >= splitZ ? bowSection : sternSection).add(part);
+                                }
+                            });
+
+                            // Move both section pivots to the actual break point so
+                            // the two halves rotate naturally instead of spinning
+                            // around the ship's center.
+                            [bowSection, sternSection].forEach(section => {
+                                section.position.z = splitZ;
+                                section.children.forEach(part => {
+                                    part.position.z -= splitZ;
+                                });
+                            });
+
+                            liner.mesh.clear();
+                            liner.mesh.add(bowSection, sternSection);
+                            liner.titanicSplitParts = { bow: bowSection, stern: sternSection };
+                        }
+
+                        const split = liner.titanicSplitParts;
+                        const bowDive = smooth(0.2, 2.8, t);
+                        const snap = smooth(2.35, 2.85, t);
+                        const sternLift = smooth(2.45, 4.1, t);
+                        const finalPlunge = smooth(4.8, 8.8, t);
+
+                        // The bow plunges first; a short, sharp separation follows.
+                        split.bow.rotation.x = bowDive * 1.34 + snap * 0.16;
+                        split.stern.rotation.x = sternLift * 1.52 + smooth(4.2, 5.5, t) * 0.34;
+                        split.bow.position.z = -liner.spec.length * 0.14 + snap * 3.4;
+                        split.stern.position.z = -liner.spec.length * 0.14 - snap * 3.4;
+
+                        // The bow disappears quickly after the break. The stern
+                        // briefly rises almost upright before following it down.
+                        split.bow.position.y = -smooth(2.1, 6.2, t) * 25;
+                        split.stern.position.y = sternLift * 2.4 - finalPlunge * 27;
+                        liner.mesh.rotation.z = Math.sin(t * 2.8) * 0.035 * (1 - finalPlunge);
+                    } else if (shipId === 'rms_lusitania') {
+                        // Lusitania's rapid 1915 sinking: a heavy starboard list,
+                        // bow-first immersion, then the hull settles and disappears.
+                        const starboardList = smooth(0, 3, t) * 0.27;
+                        const bowDown = smooth(0, 7, t) * 0.58;
+                        const trimLevel = smooth(8, 15, t);
+                        const finalDescent = smooth(2, 18, t);
+                        liner.mesh.rotation.z = starboardList;
+                        liner.mesh.rotation.x = bowDown * (1 - trimLevel * 0.82);
+                        liner.mesh.position.y = -finalDescent * 23;
+                    } else if (shipId === 'rms_britannic') {
+                        // Britannic developed a pronounced starboard list, bow-down trim,
+                        // and finally capsized onto her starboard side while sinking.
+                        const list = smooth(0, 15, t) * 1.48;
+                        const bowDown = smooth(0, 13, t) * 0.82;
+                        const capsize = smooth(12, 22, t);
+                        liner.mesh.rotation.z = list;
+                        liner.mesh.rotation.x = bowDown + capsize * 0.12;
+                        liner.mesh.position.y = -smooth(10, 23, t) * 20;
+                    } else if (shipId === 'ss_united_states') {
+                        // Her November 2026 artificial-reef sinking was a slow,
+                        // controlled descent, with a port list developing near the end.
+                        // The ship rolls decisively onto her port side during the scuttling.
+                        const portList = smooth(8, 26, t) * -1.45;
+                        liner.mesh.rotation.z = portList;
+                        liner.mesh.rotation.x = smooth(18, 32, t) * 0.08;
+                        liner.mesh.position.y = -smooth(5, 34, t) * 20;
+                    } else {
+                        // RMS Olympic never sank; this is a clearly hypothetical,
+                        // mostly even-keel flooding sequence rather than a claimed history.
+                        liner.mesh.rotation.z = smooth(8, 24, t) * 0.18;
+                        liner.mesh.rotation.x = smooth(10, 26, t) * 0.12;
+                        liner.mesh.position.y = -smooth(6, 30, t) * 20;
+                    }
+                    return;
+                }
+
+                if (liner.isPlayer && this.state === 'playing') {
+                    // W/S Engine Telegraph & A/D Helm
+                    if (this.keys['KeyW']) liner.throttle = Math.min(1.15, liner.throttle + dt * 0.55);
+                    if (this.keys['KeyS']) liner.throttle = Math.max(0.0, liner.throttle - dt * 0.65);
+                    const rudderIn = (this.keys['KeyA'] ? 1 : 0) - (this.keys['KeyD'] ? 1 : 0);
+                    liner.rudder += (rudderIn - liner.rudder) * Math.min(1, dt * 2.5);
+
+                    // Boiler Steam Pressure Management (Flank Overdrive > 1.0 builds pressure)
+                    if (liner.throttle > 0.96) {
+                        liner.boilerTemp = Math.min(100, liner.boilerTemp + dt * 14);
+                    } else {
+                        liner.boilerTemp = Math.max(30, liner.boilerTemp - dt * 11);
+                    }
+                } else if (!liner.isPlayer) {
+                    // AI Ocean Liners navigate around icebergs toward England
+                    let avoidSteer = 0;
+                    for (const obs of this.obstacles) {
+                        const dz = obs.z - liner.z;
+                        const dx = obs.x - liner.x;
+                        if (dz > 24 && dz < 85 && Math.abs(dx) < obs.radius + 16) {
+                            avoidSteer = dx > 0 ? 0.65 : -0.65;
+                            break;
+                        }
+                    }
+                    const targetH = avoidSteer !== 0 ? avoidSteer : -liner.x * 0.004;
+                    liner.heading += (targetH - liner.heading) * Math.min(1, dt * 1.5);
+                    liner.throttle = 0.96;
+                }
+
+                const overheatPenalty = liner.boilerTemp > 94 ? 0.72 : 1.0;
+                const targetSpd = liner.throttle * liner.spec.maxSpeed * overheatPenalty;
+                liner.speed += (targetSpd - liner.speed) * Math.min(1, dt * 0.75);
+
+                if (liner.isPlayer) {
+                    liner.heading += liner.rudder * liner.spec.turnSpeed * dt * (liner.speed / liner.spec.maxSpeed);
+                }
+
+                liner.x += Math.sin(liner.heading) * liner.speed * dt;
+                liner.z += Math.cos(liner.heading) * liner.speed * dt;
+
+                // North Atlantic Swell Motion
+                const heave = Math.sin(elapsed * 1.45 + liner.z * 0.025) * 0.35;
+                liner.mesh.position.set(liner.x, heave, liner.z);
+                liner.mesh.rotation.y = liner.heading;
+                liner.mesh.rotation.z = -liner.rudder * 0.05 + Math.cos(elapsed * 1.1 + liner.x * 0.03) * 0.03;
+                liner.mesh.rotation.x = Math.sin(elapsed * 0.95) * 0.02;
+
+                // Ocean liners sink only after physically colliding with an iceberg.
+                for (const obs of this.obstacles) {
+                    const dist = Math.hypot(liner.x - obs.x, liner.z - obs.z);
+                    if (dist < obs.radius + Math.max(5.5, liner.spec.length * 0.20)) {
+                        liner.isSinking = true;
+                        liner.sinkTimer = 0;
+                        liner.speed = 0;
+                        this.showToast(`${liner.spec.name.toUpperCase()} STRUCK AN ICEBERG!`);
+                        if (liner.isPlayer && this.state === 'playing') {
+                            this.state = 'outcome';
+                            this.showOutcomeModal(
+                                'ICEBERG COLLISION',
+                                'FOUNDERED IN THE NORTH ATLANTIC',
+                                `${liner.spec.name} struck an iceberg and began to sink before reaching England.`,
+                                true
+                            );
+                        }
+                        break;
+                    }
+                }
+
+                // Finish Line at England (Southampton / White Cliffs)
+                if (!liner.finished && liner.z >= this.raceDistance) {
+                    liner.finished = true;
+                    liner.finishTime = this.raceTimer;
+                    if (liner.isPlayer && this.state === 'playing') {
+                        const rank = this.oceanLiners.filter(l => l.finished).length;
+                        this.state = 'outcome';
+                        this.showOutcomeModal(
+                            rank === 1 ? 'BLUE RIBAND WINNER!' : `FINISHED #${rank} IN ENGLAND`,
+                            `ARRIVED AT SOUTHAMPTON (#${rank})`,
+                            `${liner.spec.name} completed the 3,150-nautical-mile North Atlantic crossing from New York to England in ${liner.finishTime.toFixed(1)}s at ${Math.round(liner.speed * 1.05)} knots!`,
+                            false
+                        );
+                    }
+                }
+            });
+
+            // Sort Live Standings
+            const sorted = [...this.oceanLiners].sort((a, b) => b.z - a.z);
+            const playerRank = sorted.findIndex(l => l.isPlayer) + 1;
+            const remainingMiles = Math.max(0, Math.round(((this.raceDistance - this.player.z) / this.raceDistance) * 3150));
+
+            document.getElementById('hud-stat1-label').textContent = 'TO ENGLAND';
+            document.getElementById('hud-stat1-val').textContent = `${remainingMiles} NM (#${playerRank}/${this.oceanLiners.length})`;
+            document.getElementById('hud-stat2-val').textContent = `${(this.player.speed * 1.05).toFixed(1)} kts`;
+            document.getElementById('hud-throttle').textContent = this.player.throttle > 0.96 ? 'ENGINE: FLANK OVERDRIVE' : `TELEGRAPH: ${Math.round(this.player.throttle * 100)}%`;
+            document.getElementById('hud-turret').textContent = `TIME: ${this.raceTimer.toFixed(1)}s`;
+
+            this.updateCombatBars(
+                this.player.hp,
+                100,
+                this.player.boilerTemp / 100,
+                this.player.boilerTemp > 94 ? 'OVERHEATING!' : `${Math.round(this.player.boilerTemp)}% PSI`
+            );
+
+            // Render Standings List
+            const listEl = document.getElementById('liner-standings');
+            listEl.innerHTML = sorted.map((l, i) => {
+                const nm = Math.min(3150, Math.round((l.z / this.raceDistance) * 3150));
+                return `
+                    <div class="flex justify-between items-center px-2 py-1 rounded ${l.isPlayer ? 'bg-amber-500/20 text-amber-300 font-bold' : 'text-slate-300'}">
+                        <span>#${i + 1} ${l.spec.name.replace('RMS ', '').replace('SS ', '')}</span>
+                        <span>${nm} NM</span>
+                    </div>
+                `;
+            }).join('');
+        },
+
+        // ------------------------------------------------------------------------
+        // PROJECTILE BALLISTICS & DAMAGE RESOLUTION
+        // ------------------------------------------------------------------------
+        updateProjectiles(dt) {
+            for (let i = this.projectiles.length - 1; i >= 0; i--) {
+                const pr = this.projectiles[i];
+                pr.life -= dt;
+                pr.vel.y -= pr.gravity * dt;
+                pr.pos.addScaledVector(pr.vel, dt);
+                pr.mesh.position.copy(pr.pos);
+
+                let hit = false;
+
+                if (this.selectedMode === 'tank') {
+                    const groundY = this.getTerrainHeight(pr.pos.x, pr.pos.z);
+                    if (pr.pos.y <= groundY) {
+                        this.spawnExplosion(pr.pos, 1.4, 0xd97706);
+                        hit = true;
+                    } else if (pr.isPlayer) {
+                        for (const e of this.enemies) {
+                            if (e.alive && Math.hypot(pr.pos.x - e.x, pr.pos.z - e.z) < 2.6 && Math.abs(pr.pos.y - (e.y + 1.2)) < 2.0) {
+                                e.hp -= pr.damage;
+                                this.spawnExplosion(pr.pos, 2.2, 0xf97316);
+                                this.showToast(`ARMOR PENETRATION! -${Math.round(pr.damage)} HP`);
+                                if (e.hp <= 0) this.knockOutTank(e, false);
+                                hit = true;
+                                break;
+                            }
+                        }
+                    } else if (this.player.alive) {
+                        if (Math.hypot(pr.pos.x - this.player.x, pr.pos.z - this.player.z) < 2.5 && Math.abs(pr.pos.y - (this.player.y + 1.2)) < 2.0) {
+                            this.player.hp = Math.max(0, this.player.hp - pr.damage);
+                            if (pr.sourceName) this.player.lastHitBy = pr.sourceName;
+                            this.spawnExplosion(pr.pos, 2.0, 0xef4444);
+                            this.showToast(`HULL HIT! -${Math.round(pr.damage)} HP`);
+                            if (this.player.hp <= 0) this.knockOutTank(this.player, true);
+                            hit = true;
+                        }
+                    }
+                } else if (this.selectedMode === 'warship') {
+                    if (pr.pos.y <= 0) {
+                        this.spawnExplosion(new THREE.Vector3(pr.pos.x, 0.2, pr.pos.z), 1.8, 0xe0f2fe, true);
+                        hit = true;
+                    } else if (pr.isPlayer) {
+                        for (const e of this.enemies) {
+                            if (e.alive && Math.hypot(pr.pos.x - e.x, pr.pos.z - e.z) < (e.spec.length * 0.45) && pr.pos.y < 6.5) {
+                                this.damageWarship(e, pr.damage, false);
+                                this.spawnExplosion(pr.pos, 2.4, 0xf97316);
+                                this.showToast(`DIRECT SALVO HIT! -${Math.round(pr.damage)}`);
+                                hit = true;
+                                break;
+                            }
+                        }
+                    } else if (this.player.alive) {
+                        if (Math.hypot(pr.pos.x - this.player.x, pr.pos.z - this.player.z) < (this.player.spec.length * 0.42) && pr.pos.y < 6.5) {
+                            if (pr.sourceName) this.player.lastHitBy = pr.sourceName;
+                            this.damageWarship(this.player, pr.damage, true);
+                            this.spawnExplosion(pr.pos, 2.2, 0xef4444);
+                            this.showToast(`INCOMING SHELL HIT! -${Math.round(pr.damage)}`);
+                            hit = true;
+                        }
+                    }
+                }
+
+                if (hit || pr.life <= 0) {
+                    this.worldGroup.remove(pr.mesh);
+                    this.projectiles.splice(i, 1);
+                }
+            }
+        },
+
+        damageWarship(ship, amount, isPlayer) {
+            ship.hp = Math.max(0, ship.hp - amount);
+            if (ship.hp <= 0 && ship.alive) {
+                this.sinkWarship(ship, isPlayer);
+            }
+        },
+
+        updateParticles(dt) {
+            for (let i = this.particles.length - 1; i >= 0; i--) {
+                const pt = this.particles[i];
+                pt.life -= dt;
+                pt.vel.y -= pt.gravity * dt;
+                pt.mesh.position.addScaledVector(pt.vel, dt);
+                if (pt.grow) {
+                    const s = 1 + (1 - pt.life / pt.maxLife) * 1.6;
+                    pt.mesh.scale.setScalar(s);
+                }
+                pt.mesh.material.opacity = Math.max(0, pt.life / pt.maxLife);
+                if (pt.life <= 0) {
+                    this.worldGroup.remove(pt.mesh);
+                    this.particles.splice(i, 1);
+                }
+            }
+        },
+
+        updateEnemyHpBars() {
+            const list = document.getElementById('enemy-hp-list');
+            if (!list) return;
+            list.innerHTML = this.enemies.map(enemy => {
+                const pct = Math.max(0, Math.min(100, Math.round((enemy.hp / enemy.maxHp) * 100)));
+                const barColor = !enemy.alive || pct <= 0 ? 'bg-slate-600' :
+                    (pct > 50 ? 'bg-emerald-500' : (pct > 25 ? 'bg-amber-500' : 'bg-red-500'));
+                return `
+                    <div class="text-[10px] font-mono-tech">
+                        <div class="flex justify-between gap-2 mb-1">
+                            <span class="${enemy.alive ? 'text-slate-200' : 'text-slate-500 line-through'}">${enemy.spec.name}</span>
+                            <span class="text-slate-400">${enemy.alive ? `${pct}%` : 'DESTROYED'}</span>
+                        </div>
+                        <div class="h-2 rounded-full bg-slate-900 border border-slate-700 overflow-hidden">
+                            <div class="h-full ${barColor} transition-all duration-150" style="width:${enemy.alive ? pct : 0}%"></div>
+                        </div>
+                    </div>`;
+            }).join('');
+        },
+
+        updateCombatBars(hp, maxHp, secRatio, secLabel) {
+            const pct = Math.max(0, Math.min(100, Math.round((hp / maxHp) * 100)));
+            document.getElementById('hud-hp-text').textContent = `${pct}%`;
+            const bar = document.getElementById('hud-hp-bar');
+            bar.style.width = `${pct}%`;
+            bar.className = pct > 50
+                ? 'h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-150'
+                : (pct > 25
+                    ? 'h-full bg-gradient-to-r from-amber-500 to-yellow-400 transition-all duration-150'
+                    : 'h-full bg-gradient-to-r from-red-600 to-orange-500 transition-all duration-150');
+
+            document.getElementById('hud-sec-bar').style.width = `${Math.max(0, Math.min(100, secRatio * 100))}%`;
+            document.getElementById('hud-sec-text').textContent = secLabel;
+        },
+
+        // ------------------------------------------------------------------------
+        // CAMERA CONTROLLER & TACTICAL RADAR
+        // ------------------------------------------------------------------------
+        updateCamera(elapsed) {
+            if (!this.player) return;
+
+            if (this.state === 'outcome') {
+                // Dramatic Orbit Camera around Knocked-Out / Sinking / Finished Vessel
+                const radius = this.selectedMode === 'tank' ? 14 : 46;
+                const height = this.selectedMode === 'tank' ? 6.5 : 18;
+                const angle = elapsed * 0.45;
+                this.camera.position.set(
+                    this.player.x + Math.sin(angle) * radius,
+                    Math.max(2, this.player.y + height),
+                    this.player.z + Math.cos(angle) * radius
+                );
+                this.camera.lookAt(this.player.x, Math.max(0, this.player.y + 1.5), this.player.z);
+                return;
+            }
+
+            if (this.selectedMode === 'tank') {
+                const aimYaw = this.player.heading + this.player.turretYaw;
+                if (this.cameraMode === 0) {
+                    const camX = this.player.x - Math.sin(aimYaw) * 10.5;
+                    const camZ = this.player.z - Math.cos(aimYaw) * 10.5;
+                    const camY = Math.max(this.getTerrainHeight(camX, camZ) + 2.5, this.player.y + 4.4);
+                    this.camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.14);
+                    this.camera.lookAt(
+                        this.player.x + Math.sin(aimYaw) * 18,
+                        this.player.y + 1.8 + this.player.gunPitch * 16,
+                        this.player.z + Math.cos(aimYaw) * 18
+                    );
+                } else if (this.cameraMode === 1) {
+                    // Gunner Sight View
+                    this.camera.position.set(
+                        this.player.x + Math.sin(aimYaw) * 1.4,
+                        this.player.y + 2.35,
+                        this.player.z + Math.cos(aimYaw) * 1.4
+                    );
+                    this.camera.lookAt(
+                        this.player.x + Math.sin(aimYaw) * 45,
+                        this.player.y + 2.35 + this.player.gunPitch * 42,
+                        this.player.z + Math.cos(aimYaw) * 45
+                    );
+                } else {
+                    // High Tactical Overhead
+                    this.camera.position.lerp(new THREE.Vector3(this.player.x - Math.sin(aimYaw) * 24, this.player.y + 22, this.player.z - Math.cos(aimYaw) * 24), 0.12);
+                    this.camera.lookAt(this.player.x, this.player.y + 1, this.player.z);
+                }
+            } else if (this.selectedMode === 'warship') {
+                const aimYaw = this.player.heading + this.player.turretTrain;
+                if (this.cameraMode === 0) {
+                    const camX = this.player.x - Math.sin(aimYaw) * 38;
+                    const camZ = this.player.z - Math.cos(aimYaw) * 38;
+                    this.camera.position.lerp(new THREE.Vector3(camX, 14.5, camZ), 0.12);
+                    this.camera.lookAt(
+                        this.player.x + Math.sin(aimYaw) * 45,
+                        3.5,
+                        this.player.z + Math.cos(aimYaw) * 45
+                    );
+                } else if (this.cameraMode === 1) {
+                    // Bridge / Director View
+                    this.camera.position.set(this.player.x, 9.2, this.player.z);
+                    this.camera.lookAt(
+                        this.player.x + Math.sin(aimYaw) * 80,
+                        4.0,
+                        this.player.z + Math.cos(aimYaw) * 80
+                    );
+                } else {
+                    this.camera.position.lerp(new THREE.Vector3(this.player.x - Math.sin(aimYaw) * 65, 42, this.player.z - Math.cos(aimYaw) * 65), 0.1);
+                    this.camera.lookAt(this.player.x, 2, this.player.z);
+                }
+            } else if (this.selectedMode === 'liner') {
+                const viewYaw = this.player.heading + this.cameraYawOffset;
+                const dist = this.cameraMode === 2 ? 75 : (this.cameraMode === 1 ? 14 : 44);
+                const height = this.cameraMode === 2 ? 32 : (this.cameraMode === 1 ? 8.5 : 15);
+                const camX = this.player.x - Math.sin(viewYaw) * dist;
+                const camZ = this.player.z - Math.cos(viewYaw) * dist;
+                this.camera.position.lerp(new THREE.Vector3(camX, height, camZ), 0.12);
+                this.camera.lookAt(
+                    this.player.x + Math.sin(viewYaw) * 35,
+                    4.5,
+                    this.player.z + Math.cos(viewYaw) * 35
+                );
+            }
+        },
+
+        drawRadar() {
+            if (this.selectedMode === 'liner') return;
+            const canvas = document.getElementById('radar-canvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width = canvas.clientWidth;
+            const h = canvas.height = canvas.clientHeight;
+            const cx = w / 2;
+            const cy = h / 2;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // Radar Rings
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+            ctx.lineWidth = 1;
+            [22, 44, 66].forEach(r => {
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.stroke();
+            });
+
+            const rangeScale = this.selectedMode === 'tank' ? 240 : 450;
+            const forwardYaw = this.selectedMode === 'tank'
+                ? this.player.heading + this.player.turretYaw
+                : this.player.heading + this.player.turretTrain;
+
+            // Player Vision Cone
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, 66, -Math.PI / 2 - 0.35, -Math.PI / 2 + 0.35);
+            ctx.closePath();
+            ctx.fill();
+
+            // Player Dot
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Enemy Blips (Rotated relative to player aim)
+            this.enemies.forEach(e => {
+                if (!e.alive) return;
+                const dx = e.x - this.player.x;
+                const dz = e.z - this.player.z;
+                const dist = Math.hypot(dx, dz);
+                const worldAngle = Math.atan2(dx, dz);
+                const relAngle = worldAngle - forwardYaw;
+                const r = Math.min(64, (dist / rangeScale) * 66);
+
+                const bx = cx + Math.sin(relAngle) * r;
+                const by = cy - Math.cos(relAngle) * r;
+
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.arc(bx, by, 4, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        },
+
+        // ------------------------------------------------------------------------
+        // MASTER RENDER LOOP
+        // ------------------------------------------------------------------------
+        animate() {
+            requestAnimationFrame(() => this.animate());
+            const dt = Math.min(0.05, this.clock.getDelta());
+            const elapsed = this.clock.elapsedTime;
+
+            if (this.state === 'menu' && this.showcaseObj) {
+                this.showcaseObj.rotation.y += dt * 0.32;
+            } else if (this.state === 'playing' || this.state === 'outcome') {
+                if (this.player?.explorationOnly) {
+                    this.updateExplorationMode(dt, elapsed);
+                } else {
+                    if (this.selectedMode === 'tank') this.updateTankMode(dt);
+                    else if (this.selectedMode === 'warship') this.updateWarshipMode(dt, elapsed);
+                    else if (this.selectedMode === 'liner') this.updateLinerMode(dt, elapsed);
+                    this.updateProjectiles(dt);
+                    this.updateParticles(dt);
+                    this.updateCamera(elapsed);
+                    this.drawRadar();
+                }
+            }
+
+            this.renderer.render(this.scene, this.camera);
+        }
+    };
+
+    window.onload = () => {
+        GameApp.init();
+    };
+    </script>
+</body>
+</html>
